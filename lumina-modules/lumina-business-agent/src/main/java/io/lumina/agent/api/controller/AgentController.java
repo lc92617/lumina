@@ -4,8 +4,13 @@ import io.lumina.common.annotation.RequirePermission;
 import io.lumina.agent.api.dto.CreateAgentDTO;
 import io.lumina.agent.api.dto.AgentTaskRequestDTO;
 import io.lumina.agent.api.dto.MultimodalRequestDTO;
+import io.lumina.agent.api.dto.ExternalTestDTO;
+import io.lumina.agent.external.ExternalAgentCard;
+import io.lumina.agent.external.ExternalAgentOutcome;
 import io.lumina.agent.api.vo.AgentTaskVO;
 import io.lumina.agent.api.vo.AgentVO;
+import io.lumina.agent.api.vo.ExternalAgentCardVO;
+import io.lumina.agent.api.vo.ExternalTestVO;
 import io.lumina.agent.domain.model.Agent;
 import io.lumina.agent.infrastructure.entity.AgentTaskDO;
 import io.lumina.agent.infrastructure.entity.ConversationDO;
@@ -173,12 +178,80 @@ public class AgentController {
     }
 
     /**
+     * 发现外部 Agent 的远端能力卡片
+     *
+     * <p>卡片内容来自远端（外部可控），已在服务层过出口安检。
+     */
+    @Audit(module = "agent", action = "EXECUTE", description = "发现外部 Agent Card")
+    @Operation(summary = "发现外部 Agent 能力卡片")
+    @PostMapping("/{id}/external/discover")
+    public R<ExternalAgentCardVO> discoverExternalCard(@PathVariable("id") Long id) {
+        ExternalAgentCard card = agentService.discoverExternalAgentCard(id);
+        return R.success(toCardVO(card));
+    }
+
+    /**
+     * 测试外部 Agent 连通性
+     *
+     * <p>会真实调用远端 Agent，可能在对方产生副作用。
+     */
+    @Audit(module = "agent", action = "EXECUTE", description = "测试外部 Agent 连通性")
+    @Operation(summary = "测试外部 Agent 连通性")
+    @PostMapping("/{id}/external/test")
+    public R<ExternalTestVO> testExternalAgent(@PathVariable("id") Long id,
+                                                @RequestBody(required = false) ExternalTestDTO dto) {
+        String probe = dto != null ? dto.getTask() : null;
+        ExternalAgentOutcome outcome = agentService.testExternalAgent(id, probe);
+        return R.success(toTestVO(outcome));
+    }
+
+    /** Agent Card → VO */
+    private ExternalAgentCardVO toCardVO(ExternalAgentCard card) {
+        ExternalAgentCardVO vo = new ExternalAgentCardVO();
+        if (card == null) {
+            return vo;
+        }
+        vo.setName(card.getName());
+        vo.setDescription(card.getDescription());
+        vo.setUrl(card.getUrl());
+        if (card.getSkills() != null) {
+            List<ExternalAgentCardVO.Skill> skills = new ArrayList<>();
+            for (ExternalAgentCard.Skill skill : card.getSkills()) {
+                ExternalAgentCardVO.Skill s = new ExternalAgentCardVO.Skill();
+                s.setName(skill.getName());
+                s.setDescription(skill.getDescription());
+                skills.add(s);
+            }
+            vo.setSkills(skills);
+        }
+        return vo;
+    }
+
+    /** 调用结果 → 连通性测试 VO（响应只回前 200 字） */
+    private ExternalTestVO toTestVO(ExternalAgentOutcome outcome) {
+        ExternalTestVO vo = new ExternalTestVO();
+        vo.setSuccess(outcome.isSuccess());
+        vo.setStatus(outcome.getHttpStatus());
+        vo.setLatencyMs(outcome.getDurationMs());
+        vo.setError(outcome.getError());
+        String text = outcome.getText();
+        if (text != null) {
+            vo.setPreview(text.length() <= 200 ? text : text.substring(0, 200) + "...");
+        }
+        return vo;
+    }
+
+    /**
      * Agent → AgentVO（含 apiKey 脱敏）
      */
     private AgentVO toVO(Agent agent) {
         AgentVO vo = new AgentVO();
         BeanUtils.copyProperties(agent, vo);
         maskApiKeyInLlmConfig(vo);
+        // 外部 Agent 标记与凭据状态（只回掩码，绝不回显明文）
+        vo.setExternal(agent.isExternal());
+        vo.setHasApiKey(agent.hasApiKey());
+        vo.setApiKeyMasked(agent.getMaskedApiKey());
         return vo;
     }
 
@@ -215,6 +288,22 @@ public class AgentController {
         // 透传子 Agent 配置（MultiAgent 模式）
         if (dto.getSubAgents() != null) {
             agent.setSubAgents(dto.getSubAgents());
+        }
+
+        // 外部 Agent 配置（结构化对象 → JSON 字符串）
+        if (dto.getExternalConfig() != null) {
+            try {
+                agent.setExternalConfig(objectMapper.writeValueAsString(dto.getExternalConfig()));
+            } catch (Exception e) {
+                log.warn("序列化 externalConfig 失败: {}", e.getMessage());
+                throw new BusinessException(ErrorCode.EXTERNAL_AGENT_CONFIG_INVALID,
+                        "外部 Agent 配置序列化失败");
+            }
+        }
+
+        // 外部 Agent 访问凭据（明文 → 密文；留空表示保留原值）
+        if (dto.getExternalApiKey() != null && !dto.getExternalApiKey().isBlank()) {
+            agent.setApiKeyFromPlain(dto.getExternalApiKey());
         }
 
         return agent;

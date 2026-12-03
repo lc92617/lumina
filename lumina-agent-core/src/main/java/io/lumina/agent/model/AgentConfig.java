@@ -1,5 +1,6 @@
 package io.lumina.agent.model;
 
+import io.lumina.agent.external.ExternalAgentConfig;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -57,6 +58,13 @@ public class AgentConfig implements Serializable {
      * 工具配置
      */
     private ToolConfig toolConfig;
+
+    /**
+     * 外部 Agent 配置（仅 agentType='External' 时非空）
+     *
+     * <p>仅非敏感引用：访问凭据不落此处，由业务层按 agentId 现取现解密。
+     */
+    private ExternalAgentConfig externalConfig;
 
     /**
      * 记忆配置

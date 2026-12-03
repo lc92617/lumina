@@ -159,4 +159,26 @@ public interface AgentService {
     default Flux<StreamChunk> executeAgentStream(Long agentId, String task) {
         return executeAgentStream(agentId, task, null);
     }
+
+    /**
+     * 发现外部 Agent 的远端能力卡片
+     *
+     * <p>仅外部 Agent 且为 A2A 协议时可用。卡片内容来自远端（外部可控），
+     * 返回前已过出口安检。
+     *
+     * @param agentId Agent ID
+     * @return 远端能力卡片
+     */
+    io.lumina.agent.external.ExternalAgentCard discoverExternalAgentCard(Long agentId);
+
+    /**
+     * 测试外部 Agent 连通性
+     *
+     * <p>会真实调用远端 Agent，可能在对方产生副作用。
+     *
+     * @param agentId   Agent ID
+     * @param probeTask 探针任务文本（为空时使用默认探针）
+     * @return 调用结果
+     */
+    io.lumina.agent.external.ExternalAgentOutcome testExternalAgent(Long agentId, String probeTask);
 }

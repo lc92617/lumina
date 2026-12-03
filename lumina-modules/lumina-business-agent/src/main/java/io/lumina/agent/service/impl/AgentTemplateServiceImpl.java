@@ -32,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -64,6 +65,15 @@ public class AgentTemplateServiceImpl implements AgentTemplateService {
     private final SkillService skillService;
     private final ObjectMapper objectMapper;
 
+    /** 外部 Agent 配置中允许导出的字段（白名单） */
+    private static final List<String> EXTERNAL_EXPORT_FIELDS = List.of(
+            "protocol", "endpoint", "method", "headers", "bodyTemplate",
+            "responseTextPath", "timeoutMs", "pollIntervalMs", "pollTimeoutSeconds");
+
+    /** 不得随配置导出的凭据类请求头 */
+    private static final Set<String> CREDENTIAL_HEADER_NAMES = Set.of(
+            "authorization", "proxy-authorization", "x-api-key");
+
     // ==================== 导出 ====================
 
     @Override
@@ -90,6 +100,10 @@ public class AgentTemplateServiceImpl implements AgentTemplateService {
             JsonNode llm = sanitizeLlm(agent.getLlmConfig());
             if (llm != null && llm.size() > 0) {
                 agentJson.set("llm", llm);
+            }
+            JsonNode external = sanitizeExternal(agent.getExternalConfig());
+            if (external != null && external.size() > 0) {
+                agentJson.set("external", external);
             }
             List<String> skillNames = skills.stream().map(SkillDO::getName).toList();
             agentJson.set("skills", objectMapper.valueToTree(skillNames));
@@ -143,6 +157,52 @@ public class AgentTemplateServiceImpl implements AgentTemplateService {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * 外部 Agent 配置脱敏（白名单式逐字段拷贝）
+     *
+     * <p>不整体拷贝 externalConfig——防止将来往 JSON 里塞凭据时被一并导出。
+     * 固定头中的凭据类请求头也会被剔除。
+     */
+    private JsonNode sanitizeExternal(String externalConfig) {
+        if (externalConfig == null || externalConfig.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode source = objectMapper.readTree(externalConfig);
+            if (!source.isObject()) {
+                return null;
+            }
+            com.fasterxml.jackson.databind.node.ObjectNode safe = objectMapper.createObjectNode();
+            for (String field : EXTERNAL_EXPORT_FIELDS) {
+                JsonNode value = source.get(field);
+                if (value == null || value.isNull()) {
+                    continue;
+                }
+                if ("headers".equals(field)) {
+                    safe.set(field, stripCredentialHeaders(value));
+                } else {
+                    safe.set(field, value);
+                }
+            }
+            return safe;
+        } catch (Exception e) {
+            log.debug("externalConfig 非 JSON 格式，跳过脱敏: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** 剔除固定头中的凭据类请求头（凭据只走加密存储字段） */
+    private JsonNode stripCredentialHeaders(JsonNode headers) {
+        com.fasterxml.jackson.databind.node.ObjectNode result = objectMapper.createObjectNode();
+        headers.fields().forEachRemaining(entry -> {
+            String name = entry.getKey() == null ? "" : entry.getKey().trim().toLowerCase(java.util.Locale.ROOT);
+            if (!CREDENTIAL_HEADER_NAMES.contains(name)) {
+                result.set(entry.getKey(), entry.getValue());
+            }
+        });
+        return result;
     }
 
     // ==================== 导入 ====================

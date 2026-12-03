@@ -39,6 +39,43 @@ export interface LlmConfig {
   presencePenalty?: number
 }
 
+/**
+ * 外部 Agent 调用配置（与后端 ExternalAgentConfigDTO 对齐，不含凭据）
+ */
+export interface ExternalAgentConfigDTO {
+  protocol: 'A2A' | 'HTTP_JSON'
+  endpoint: string
+  method?: string
+  authStyle?: 'BEARER' | 'API_KEY_HEADER' | 'NONE'
+  headers?: Record<string, string>
+  bodyTemplate?: string
+  responseTextPath?: string
+  timeoutMs?: number
+  pollIntervalMs?: number
+  pollTimeoutSeconds?: number
+}
+
+/**
+ * 外部 Agent 连通性测试结果
+ */
+export interface ExternalTestVO {
+  success: boolean
+  status?: number | null
+  latencyMs?: number | null
+  preview?: string
+  error?: string
+}
+
+/**
+ * 外部 Agent 能力卡片（A2A 发现结果）
+ */
+export interface ExternalAgentCardVO {
+  name?: string
+  description?: string
+  url?: string
+  skills?: Array<{ name?: string; description?: string }>
+}
+
 export interface AgentVO {
   agentId: number
   agentName: string
@@ -52,6 +89,14 @@ export interface AgentVO {
   status: number
   createTime: string
   updateTime: string
+  /** 是否外部 Agent */
+  external?: boolean
+  /** 外部配置 JSON 字符串（不含凭据） */
+  externalConfig?: string
+  /** 是否已配置访问凭据 */
+  hasApiKey?: boolean
+  /** 凭据掩码（不回显明文） */
+  apiKeyMasked?: string
 }
 
 export interface CreateAgentDTO {
@@ -63,6 +108,10 @@ export interface CreateAgentDTO {
   knowledgeBaseIds?: number[]
   rateLimit?: number
   maxConcurrent?: number
+  /** 外部 Agent 配置（仅 agentType='External' 时使用） */
+  externalConfig?: ExternalAgentConfigDTO
+  /** 外部 Agent 访问凭据（明文入参，服务端加密存储；留空表示保留原值） */
+  externalApiKey?: string
 }
 
 export interface UpdateAgentDTO {
@@ -72,6 +121,8 @@ export interface UpdateAgentDTO {
   llmConfig?: LlmConfig
   tools?: string[]
   status?: number
+  externalConfig?: ExternalAgentConfigDTO
+  externalApiKey?: string
 }
 
 export interface QueryAgentDTO {

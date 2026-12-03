@@ -1,5 +1,8 @@
 package io.lumina.agent.tool;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.lumina.agent.external.A2aClient;
+import io.lumina.agent.security.ExternalEndpointGuard;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,7 +15,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class A2aClientToolProviderTest {
 
-    private final A2aClientToolProvider provider = new A2aClientToolProvider();
+    private final ExternalEndpointGuard endpointGuard = new ExternalEndpointGuard();
+
+    private final A2aClientToolProvider provider =
+            new A2aClientToolProvider(new A2aClient(endpointGuard, new ObjectMapper()));
 
     @Test
     void callAgentRejectsPrivateHost() {

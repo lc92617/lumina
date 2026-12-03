@@ -76,4 +76,24 @@ public class AgentVO implements Serializable {
      * 最大并发执行数（0=不限制）
      */
     private Integer maxConcurrent;
+
+    /**
+     * 是否为外部 Agent
+     */
+    private Boolean external;
+
+    /**
+     * 外部 Agent 配置 JSON（不含凭据）
+     */
+    private String externalConfig;
+
+    /**
+     * 是否已配置访问凭据
+     */
+    private Boolean hasApiKey;
+
+    /**
+     * 访问凭据掩码（不回显明文）
+     */
+    private String apiKeyMasked;
 }

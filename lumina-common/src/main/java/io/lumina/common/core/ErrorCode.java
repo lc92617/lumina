@@ -96,6 +96,9 @@ public enum ErrorCode {
     AGENT_RATE_LIMITED(429, 20006, "Agent 请求过于频繁，请稍后重试"),
     AGENT_CONCURRENT_LIMITED(429, 20010, "Agent 并发数已达上限，请稍后重试"),
     AGENT_INPUT_DENIED(403, 20011, "用户输入被生命周期钩子拒绝"),
+    EXTERNAL_AGENT_CONFIG_INVALID(400, 20012, "外部 Agent 配置非法"),
+    EXTERNAL_AGENT_CALL_FAILED(502, 20013, "外部 Agent 调用失败"),
+    EXTERNAL_AGENT_DEPTH_EXCEEDED(429, 20014, "外部 Agent 嵌套调用超过上限"),
     BUDGET_EXCEEDED(403, 20007, "预算已耗尽，执行被拒绝"),
     BUDGET_RULE_NOT_FOUND(404, 20008, "预算规则不存在"),
 

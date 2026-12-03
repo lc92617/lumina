@@ -242,6 +242,12 @@ public class AgentTaskServiceImpl implements AgentTaskService {
     private String[] resolveModelInfo(Long agentId) {
         try {
             io.lumina.agent.infrastructure.entity.AgentDO agent = agentMapper.selectById(agentId);
+            // 外部 Agent 不走模型：如实标注协议，而不是回落到错误的全局默认模型
+            if (agent != null && agent.getAgentType() != null
+                    && io.lumina.agent.external.ExternalAgentConfig.AGENT_TYPE
+                            .equalsIgnoreCase(agent.getAgentType())) {
+                return new String[]{"external", externalProtocol(agent)};
+            }
             if (agent != null && agent.getLlmConfig() != null && !agent.getLlmConfig().isBlank()) {
                 var config = objectMapper.readTree(agent.getLlmConfig());
                 String modelName = config.has("modelName") ? config.get("modelName").asText() : null;
@@ -255,6 +261,22 @@ public class AgentTaskServiceImpl implements AgentTaskService {
             return new String[]{agentProperties.getLlm().getModel(), agentProperties.getLlm().getType()};
         }
         return new String[]{"default", "default"};
+    }
+
+    /** 外部 Agent 的协议名（解析失败时标注为 external） */
+    private String externalProtocol(io.lumina.agent.infrastructure.entity.AgentDO agent) {
+        try {
+            if (agent.getExternalConfig() != null && !agent.getExternalConfig().isBlank()) {
+                var config = objectMapper.readTree(agent.getExternalConfig());
+                var protocol = config.get("protocol");
+                if (protocol != null && !protocol.isNull()) {
+                    return protocol.asText();
+                }
+            }
+        } catch (Exception e) {
+            log.debug("解析外部 Agent 协议失败: {}", e.getMessage());
+        }
+        return "external";
     }
 
     private void markRunning(AgentTaskDO task) {

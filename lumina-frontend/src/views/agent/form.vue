@@ -38,10 +38,16 @@
                 {{ t('agent.form.typePlanDesc') }}
               </span>
             </el-option>
+            <el-option label="External" value="External">
+              <span>External</span>
+              <span style="color: var(--lumina-text-muted); font-size: 12px; margin-left: 10px">
+                {{ t('agent.form.typeExternalDesc') }}
+              </span>
+            </el-option>
           </el-select>
         </el-form-item>
 
-        <el-form-item :label="t('agent.runtimePrompt')">
+        <el-form-item v-if="!isExternal" :label="t('agent.runtimePrompt')">
           <div class="prompt-preview" v-loading="promptLoading">
             <template v-if="currentPrompt">
               <div class="prompt-preview__header">
@@ -74,6 +80,8 @@
           />
         </el-form-item>
 
+        <!-- LLM / 工具 / 知识库配置：外部 Agent 无 LLM，全部隐藏 -->
+        <template v-if="!isExternal">
         <el-divider content-position="left">{{ t('agent.form.llmConfig') }}</el-divider>
 
         <el-form-item :label="t('agent.form.provider')" prop="llmConfig.provider">
@@ -222,6 +230,150 @@
           </div>
         </el-form-item>
 
+        </template>
+
+        <!-- 外部 Agent 配置区：协议 / 端点 / 认证 / 凭据 -->
+        <template v-else>
+          <el-divider content-position="left">{{ t('agent.form.externalConfig') }}</el-divider>
+
+          <el-form-item :label="t('agent.form.protocol')" prop="externalConfig.protocol">
+            <el-select v-model="formData.externalConfig.protocol" style="width: 100%">
+              <el-option label="A2A" value="A2A">
+                <span>A2A</span>
+                <span style="color: var(--lumina-text-muted); font-size: 12px; margin-left: 10px">
+                  {{ t('agent.form.protocolA2aDesc') }}
+                </span>
+              </el-option>
+              <el-option label="HTTP_JSON" value="HTTP_JSON">
+                <span>HTTP_JSON</span>
+                <span style="color: var(--lumina-text-muted); font-size: 12px; margin-left: 10px">
+                  {{ t('agent.form.protocolHttpDesc') }}
+                </span>
+              </el-option>
+            </el-select>
+          </el-form-item>
+
+          <el-form-item :label="t('agent.form.endpoint')" prop="externalConfig.endpoint">
+            <el-input
+              v-model="formData.externalConfig.endpoint"
+              :placeholder="t('agent.form.endpointPlaceholder')"
+            />
+          </el-form-item>
+
+          <el-form-item :label="t('agent.form.authStyle')" prop="externalConfig.authStyle">
+            <el-select v-model="formData.externalConfig.authStyle" style="width: 100%">
+              <el-option label="Bearer Token" value="BEARER" />
+              <el-option label="X-API-Key Header" value="API_KEY_HEADER" />
+              <el-option :label="t('agent.form.authNone')" value="NONE" />
+            </el-select>
+            <div v-if="formData.externalConfig.authStyle !== 'NONE'" class="form-tip">
+              {{ t('agent.form.authTip') }}
+            </div>
+          </el-form-item>
+
+          <el-form-item
+            v-if="formData.externalConfig.authStyle !== 'NONE'"
+            :label="t('agent.form.externalApiKey')"
+          >
+            <el-input
+              v-model="formData.externalApiKey"
+              type="password"
+              show-password
+              :placeholder="hasExternalApiKey ? apiKeyMasked : t('agent.form.externalApiKeyPlaceholder')"
+            />
+            <div v-if="hasExternalApiKey" class="form-tip">
+              {{ t('agent.form.apiKeyKeepTip', { masked: apiKeyMasked }) }}
+            </div>
+          </el-form-item>
+
+          <!-- HTTP_JSON 协议专属：method / bodyTemplate / responseTextPath / headers -->
+          <template v-if="formData.externalConfig.protocol === 'HTTP_JSON'">
+            <el-form-item :label="t('agent.form.preset')">
+              <el-button text type="primary" @click="applyOpenaiPreset">
+                {{ t('agent.form.presetOpenai') }}
+              </el-button>
+              <div class="form-tip">{{ t('agent.form.presetTip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('agent.form.httpMethod')">
+              <el-radio-group v-model="formData.externalConfig.method">
+                <el-radio-button value="POST">POST</el-radio-button>
+                <el-radio-button value="GET">GET</el-radio-button>
+              </el-radio-group>
+              <div class="form-tip">{{ t('agent.form.httpMethodTip') }}</div>
+            </el-form-item>
+
+            <el-form-item
+              v-if="formData.externalConfig.method === 'POST'"
+              :label="t('agent.form.bodyTemplate')"
+              prop="externalConfig.bodyTemplate"
+            >
+              <el-input
+                v-model="formData.externalConfig.bodyTemplate"
+                type="textarea"
+                :rows="4"
+                :placeholder="t('agent.form.bodyTemplatePlaceholder')"
+              />
+              <div class="form-tip">{{ t('agent.form.bodyTemplateTip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('agent.form.responseTextPath')">
+              <el-input
+                v-model="formData.externalConfig.responseTextPath"
+                :placeholder="t('agent.form.responseTextPathPlaceholder')"
+              />
+              <div class="form-tip">{{ t('agent.form.responseTextPathTip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('agent.form.customHeaders')">
+              <div v-for="(h, i) in formData.externalConfig.headers" :key="i" class="fallback-row">
+                <el-input v-model="h.key" :placeholder="t('agent.form.headerKeyPlaceholder')" style="width: 180px" />
+                <el-input v-model="h.value" :placeholder="t('agent.form.headerValuePlaceholder')" style="flex: 1" />
+                <el-button link type="danger" @click="formData.externalConfig.headers.splice(i, 1)">
+                  <el-icon><Delete /></el-icon>
+                </el-button>
+              </div>
+              <el-button text @click="addExternalHeader">
+                <el-icon><Plus /></el-icon> {{ t('agent.form.addHeader') }}
+              </el-button>
+              <div class="form-tip">{{ t('agent.form.headersTip') }}</div>
+            </el-form-item>
+          </template>
+
+          <!-- A2A 协议专属：轮询参数 -->
+          <template v-else>
+            <el-form-item :label="t('agent.form.pollInterval')">
+              <el-input-number
+                v-model="formData.externalConfig.pollIntervalMs"
+                :min="500"
+                :max="30000"
+                :step="500"
+                style="width: 100%"
+              />
+            </el-form-item>
+            <el-form-item :label="t('agent.form.pollTimeout')">
+              <el-input-number
+                v-model="formData.externalConfig.pollTimeoutSeconds"
+                :min="5"
+                :max="60"
+                :step="5"
+                style="width: 100%"
+              />
+              <div class="form-tip">{{ t('agent.form.pollTimeoutTip') }}</div>
+            </el-form-item>
+          </template>
+
+          <el-form-item :label="t('agent.form.timeoutMs')">
+            <el-input-number
+              v-model="formData.externalConfig.timeoutMs"
+              :min="1000"
+              :max="120000"
+              :step="1000"
+              style="width: 100%"
+            />
+          </el-form-item>
+        </template>
+
         <el-divider content-position="left">{{ t('agent.form.advancedConfig') }}</el-divider>
 
         <el-form-item :label="t('agent.form.rateLimit')">
@@ -266,7 +418,7 @@ import { createAgent, updateAgent, getAgent } from '@/api/modules/agent'
 import { getActivePrompt, type PromptVO } from '@/api/modules/prompt'
 import { getTools, type ToolDefinitionVO } from '@/api/modules/tools'
 import { listKnowledgeBases } from '@/api/modules/knowledge-base'
-import type { CreateAgentDTO, UpdateAgentDTO } from '@/types/api'
+import type { CreateAgentDTO, UpdateAgentDTO, ExternalAgentConfigDTO } from '@/types/api'
 import PageHeader from '@/components/common/PageHeader.vue'
 
 const route = useRoute()
@@ -306,13 +458,46 @@ const formData = reactive({
   },
   tools: [] as string[],
   rateLimit: 0,
-  maxConcurrent: 0
+  maxConcurrent: 0,
+  // 外部 Agent 配置（仅 agentType='External' 时提交）
+  externalConfig: {
+    protocol: 'HTTP_JSON',
+    endpoint: '',
+    method: 'POST',
+    authStyle: 'BEARER',
+    headers: [] as Array<{ key: string; value: string }>,
+    bodyTemplate: '{"q": "{{task}}"}',
+    responseTextPath: '',
+    timeoutMs: 15000,
+    pollIntervalMs: 2000,
+    pollTimeoutSeconds: 60
+  },
+  externalApiKey: ''
 })
 
 const availableKbs = ref<Array<{ id: number; name: string }>>([])
 const selectedKbIds = ref<number[]>([])
 
-const promptName = computed(() => formData.agentType.toLowerCase())
+const promptName = computed(() => (isExternal.value ? '' : formData.agentType.toLowerCase()))
+
+const isExternal = computed(() => formData.agentType === 'External')
+
+// 外部 Agent 凭据回显（仅掩码，不回显明文）
+const hasExternalApiKey = ref(false)
+const apiKeyMasked = ref('')
+
+// headers 行（key/value）→ 提交时转为 Record
+function toHeaderRows(map?: Record<string, string>) {
+  return Object.entries(map || {}).map(([key, value]) => ({ key, value }))
+}
+
+function toHeaderMap(rows: Array<{ key: string; value: string }>) {
+  const map: Record<string, string> = {}
+  rows.filter((h) => h.key && h.key.trim()).forEach((h) => {
+    map[h.key.trim()] = h.value
+  })
+  return map
+}
 
 const loadActivePrompt = async () => {
   if (!promptName.value) {
@@ -355,6 +540,15 @@ const formRules: FormRules = {
   ],
   'llmConfig.apiKey': [
     { required: true, message: () => t('agent.form.apiKeyRequired'), trigger: 'blur' }
+  ],
+  'externalConfig.protocol': [
+    { required: true, message: () => t('agent.form.protocolRequired'), trigger: 'change' }
+  ],
+  'externalConfig.endpoint': [
+    { required: true, message: () => t('agent.form.endpointRequired'), trigger: 'blur' }
+  ],
+  'externalConfig.bodyTemplate': [
+    { required: true, message: () => t('agent.form.bodyTemplateRequired'), trigger: 'blur' }
   ]
 }
 
@@ -387,6 +581,27 @@ const loadAgentDetail = async () => {
     formData.rateLimit = agent.rateLimit ?? 0
     formData.maxConcurrent = agent.maxConcurrent ?? 0
 
+    // 回填外部 Agent 配置（externalConfig 为 JSON 字符串，不含凭据）
+    hasExternalApiKey.value = !!agent.hasApiKey
+    apiKeyMasked.value = agent.apiKeyMasked || ''
+    if (agent.external && agent.externalConfig) {
+      try {
+        const cfg = JSON.parse(agent.externalConfig) as ExternalAgentConfigDTO
+        formData.externalConfig.protocol = cfg.protocol || 'HTTP_JSON'
+        formData.externalConfig.endpoint = cfg.endpoint || ''
+        formData.externalConfig.method = cfg.method || 'POST'
+        formData.externalConfig.authStyle = cfg.authStyle || 'BEARER'
+        formData.externalConfig.headers = toHeaderRows(cfg.headers)
+        formData.externalConfig.bodyTemplate = cfg.bodyTemplate || ''
+        formData.externalConfig.responseTextPath = cfg.responseTextPath || ''
+        formData.externalConfig.timeoutMs = cfg.timeoutMs ?? 15000
+        formData.externalConfig.pollIntervalMs = cfg.pollIntervalMs ?? 2000
+        formData.externalConfig.pollTimeoutSeconds = cfg.pollTimeoutSeconds ?? 60
+      } catch {
+        console.error(t('agent.form.loadDetailFail'), 'externalConfig parse error')
+      }
+    }
+
   } catch (error) {
     console.error(t('agent.form.loadDetailFail'), error)
     ElMessage.error(t('agent.form.loadDetailFail'))
@@ -404,15 +619,42 @@ const handleSubmit = async () => {
       submitting.value = true
       try {
         // 准备提交数据
-        const submitData: any = {
-          agentName: formData.agentName,
-          agentType: formData.agentType,
-          description: formData.description,
-          llmConfig: formData.llmConfig,
-          tools: selectedTools.value,
-          knowledgeBaseIds: selectedKbIds.value,
-          rateLimit: formData.rateLimit,
-          maxConcurrent: formData.maxConcurrent
+        let submitData: any
+        if (isExternal.value) {
+          // 外部 Agent：不提交 llmConfig / tools / 知识库（后端 null 跳过更新）
+          const externalConfig: ExternalAgentConfigDTO = {
+            protocol: formData.externalConfig.protocol as ExternalAgentConfigDTO['protocol'],
+            endpoint: formData.externalConfig.endpoint.trim(),
+            method: formData.externalConfig.protocol === 'HTTP_JSON' ? formData.externalConfig.method : undefined,
+            authStyle: formData.externalConfig.authStyle as ExternalAgentConfigDTO['authStyle'],
+            headers: toHeaderMap(formData.externalConfig.headers),
+            bodyTemplate: formData.externalConfig.protocol === 'HTTP_JSON' ? formData.externalConfig.bodyTemplate : undefined,
+            responseTextPath: formData.externalConfig.protocol === 'HTTP_JSON' ? formData.externalConfig.responseTextPath || undefined : undefined,
+            timeoutMs: formData.externalConfig.timeoutMs,
+            pollIntervalMs: formData.externalConfig.protocol === 'A2A' ? formData.externalConfig.pollIntervalMs : undefined,
+            pollTimeoutSeconds: formData.externalConfig.protocol === 'A2A' ? formData.externalConfig.pollTimeoutSeconds : undefined
+          }
+          submitData = {
+            agentName: formData.agentName,
+            agentType: formData.agentType,
+            description: formData.description,
+            rateLimit: formData.rateLimit,
+            maxConcurrent: formData.maxConcurrent,
+            externalConfig,
+            // 凭据留空 = 保留原值（后端 blank 为 no-op）
+            externalApiKey: formData.externalApiKey || undefined
+          }
+        } else {
+          submitData = {
+            agentName: formData.agentName,
+            agentType: formData.agentType,
+            description: formData.description,
+            llmConfig: formData.llmConfig,
+            tools: selectedTools.value,
+            knowledgeBaseIds: selectedKbIds.value,
+            rateLimit: formData.rateLimit,
+            maxConcurrent: formData.maxConcurrent
+          }
         }
 
         if (isEdit.value) {
@@ -446,6 +688,22 @@ function addFallbackProvider() {
   })
 }
 
+function addExternalHeader() {
+  formData.externalConfig.headers.push({ key: '', value: '' })
+}
+
+// OpenAI Chat Completions 预设：覆盖通用 HTTP/JSON 模板，后端无专用代码
+function applyOpenaiPreset() {
+  formData.externalConfig.method = 'POST'
+  formData.externalConfig.authStyle = 'BEARER'
+  if (!formData.externalConfig.endpoint.trim()) {
+    formData.externalConfig.endpoint = 'https://api.openai.com/v1/chat/completions'
+  }
+  formData.externalConfig.bodyTemplate =
+    '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "{{task}}"}]}'
+  formData.externalConfig.responseTextPath = 'choices[0].message.content'
+}
+
 const loadKnowledgeBases = async () => {
   try {
     const res = await listKnowledgeBases()
@@ -463,7 +721,12 @@ onMounted(async () => {
 })
 
 watch(() => formData.agentType, () => {
-  loadActivePrompt()
+  // 外部 Agent 无运行时 Prompt
+  if (!isExternal.value) {
+    loadActivePrompt()
+  } else {
+    currentPrompt.value = null
+  }
 })
 </script>
 

@@ -5,7 +5,7 @@ import request from '../request'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 import { getToken } from '@/utils'
 import type { R, PageResult } from '@/types/api'
-import type { AgentVO, CreateAgentDTO, UpdateAgentDTO, QueryAgentDTO } from '@/types/api'
+import type { AgentVO, CreateAgentDTO, UpdateAgentDTO, QueryAgentDTO, ExternalAgentCardVO, ExternalTestVO } from '@/types/api'
 
 /**
  * 流式输出片段
@@ -142,6 +142,23 @@ export function deleteAgent(id: number) {
  */
 export function executeAgent(id: number, task: string, conversationId?: string) {
   return request.post<R<string>>(`/api/v1/agents/${id}/execute`, { task, conversationId })
+}
+
+/**
+ * 拉取远端 Agent Card（仅 A2A 协议的外部 Agent）
+ */
+export function discoverExternalAgentCard(id: number) {
+  return request.post<R<ExternalAgentCardVO>>(`/api/v1/agents/${id}/external/discover`)
+}
+
+/**
+ * 测试外部 Agent 连通性（会真实调用远端，可能有远端副作用）
+ */
+export function testExternalAgent(id: number, task?: string) {
+  return request.post<R<ExternalTestVO>>(`/api/v1/agents/${id}/external/test`, { task }, {
+    // 外部调用受 pollTimeoutSeconds 上限（默认 60s）约束，前端留出余量
+    timeout: 90000
+  })
 }
 
 export function submitAgentTask(id: number, data: { task: string; conversationId?: string; fileUuids?: string[] }) {

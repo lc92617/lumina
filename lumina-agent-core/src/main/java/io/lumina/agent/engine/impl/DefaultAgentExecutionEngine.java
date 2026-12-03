@@ -22,6 +22,9 @@ import io.lumina.agent.engine.AgentExecutionEngine;
 import io.lumina.agent.engine.PlanExecuteAgent;
 import io.lumina.agent.engine.ProviderFailover;
 import io.lumina.agent.event.AgentTurnEvent;
+import io.lumina.agent.external.ExternalAgentConfig;
+import io.lumina.agent.external.ExternalAgentExecutor;
+import io.lumina.agent.external.ExternalAgentOutcome;
 import io.lumina.agent.hook.AgentLifecycleHook;
 import io.lumina.agent.hook.HookDecision;
 import io.lumina.common.core.ErrorCode;
@@ -158,6 +161,10 @@ public class DefaultAgentExecutionEngine implements AgentExecutionEngine {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
+    /** 外部 Agent 执行器（可选装配：agent-core 单测无外部依赖时可不注入） */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ExternalAgentExecutor externalAgentExecutor;
+
     public DefaultAgentExecutionEngine(
             ConfigLoader configLoader,
             PromptLoader promptLoader,
@@ -247,6 +254,14 @@ public class DefaultAgentExecutionEngine implements AgentExecutionEngine {
             task = applyUserPromptHook(businessType, task, agentConfig, conversationId, false);
             task = applySessionStartHook(businessType, task, agentConfig, conversationId);
             task = appendPendingSteering(task, conversationId);
+
+            // 外部 Agent 分支：无 LLM、无 Prompt、无上下文构建、无 Token 消耗。
+            // 必须在模型路由 / Prompt 加载 / buildContextMessages 之前分叉，
+            // 否则会触发无意义的 Prompt 资产加载、记忆检索与 RAG 检索。
+            if (isExternalAgent(agentConfig)) {
+                return executeExternalAgent(businessType, task, agentConfig, conversationId,
+                        contents, traceCtx, startTime);
+            }
 
             // 动态模型路由（可选）：根据复杂度选择模型
             if (modelRouter != null) {
@@ -387,6 +402,122 @@ public class DefaultAgentExecutionEngine implements AgentExecutionEngine {
         }
     }
 
+    /**
+     * 是否为外部 Agent（运行在本系统之外，按注册端点委派）
+     */
+    private boolean isExternalAgent(AgentConfig agentConfig) {
+        return agentConfig != null
+                && ExternalAgentConfig.AGENT_TYPE.equalsIgnoreCase(
+                        agentConfig.getAgentType() == null ? "" : agentConfig.getAgentType().trim());
+    }
+
+    /**
+     * 执行外部 Agent
+     *
+     * <p>外部 Agent 没有 LLM：不加载 Prompt、不构建上下文（含记忆与 RAG 检索）、
+     * 不消耗 Token。产出直接作为执行结果返回，与原生路径共享 Trace、指标、
+     * 回合事件与对话记忆。
+     */
+    private ExecuteResult executeExternalAgent(String businessType, String task, AgentConfig agentConfig,
+                                               String conversationId, List<MultimodalContent> contents,
+                                               io.lumina.agent.tracing.TraceContext traceCtx, long startTime) {
+        if (externalAgentExecutor == null) {
+            throw new BusinessException(ErrorCode.AGENT_EXECUTE_FAILED, "外部 Agent 执行器未装配");
+        }
+        ExternalAgentConfig externalConfig = agentConfig.getExternalConfig();
+        if (externalConfig == null) {
+            throw new BusinessException(ErrorCode.AGENT_EXECUTE_FAILED, "外部 Agent 缺少调用配置");
+        }
+
+        // 多模态内容以文本引用拼入任务（外部 Agent 一般只接受文本）
+        String effectiveTask = contents == null || contents.isEmpty()
+                ? task : task + "\n" + MultimodalImage.buildReferenceNote(contents);
+
+        ExternalAgentOutcome outcome = externalAgentExecutor.execute(externalConfig, effectiveTask, conversationId);
+        if (!outcome.isSuccess()) {
+            throw new BusinessException(ErrorCode.AGENT_EXECUTE_FAILED,
+                    "外部 Agent 调用失败: " + outcome.getError());
+        }
+        String result = outcome.getText() == null ? "" : outcome.getText();
+
+        // 对话记忆（与原生路径同位置）：外部产出同样进会话上下文
+        if (conversationId != null) {
+            memoryManager.addMemory(conversationId, "user",
+                    spillHistory("user", conversationId, effectiveTask));
+            memoryManager.addMemory(conversationId, "assistant",
+                    spillHistory("assistant", conversationId, result));
+        }
+
+        long duration = System.currentTimeMillis() - startTime;
+        recordTimer("agent.execution.duration", businessType, "success", duration);
+
+        if (traceCtx != null) {
+            traceCtx.markSuccess(result);
+            if (traceCollector != null) {
+                traceCollector.recordToolStep(traceCtx, "external." + externalConfig.getProtocol(),
+                        effectiveTask, result, duration);
+            }
+        }
+
+        publishTurn(AgentTurnEvent.completed(businessType,
+                agentConfig.getAgentId(), agentConfig.getAgentName(), conversationId,
+                false, duration, zeroTokenUsage()));
+
+        ExecuteResult executeResult = ExecuteResult.success(result);
+        executeResult.setDuration(duration);
+        executeResult.setTokenUsage(zeroTokenUsage());
+        return executeResult;
+    }
+
+    /**
+     * 外部 Agent 流式执行：外部产出以单个 FINAL chunk 返回（暂不做流式透传）
+     */
+    private Flux<StreamChunk> buildExternalAgentStream(String businessType, String task,
+                                                        AgentConfig agentConfig, String conversationId,
+                                                        List<MultimodalContent> contents,
+                                                        io.lumina.agent.tracing.TraceContext traceCtx) {
+        if (externalAgentExecutor == null) {
+            return Flux.just(new StreamChunk(StreamEventType.ERROR, "外部 Agent 执行器未装配", true));
+        }
+        StreamChunk chunk;
+        try {
+            ExecuteResult result = executeExternalAgent(businessType, task, agentConfig, conversationId,
+                    contents, traceCtx, System.currentTimeMillis());
+            chunk = new StreamChunk(StreamEventType.FINAL, result.getResult(), true);
+        } catch (Exception e) {
+            log.error("外部 Agent 流式执行失败: businessType={}, error={}", businessType, e.getMessage(), e);
+            chunk = new StreamChunk(StreamEventType.ERROR,
+                    e.getMessage() != null ? e.getMessage() : "外部 Agent 执行失败", true);
+        }
+        final io.lumina.agent.tracing.TraceContext finalTraceCtx = traceCtx;
+        return Flux.just(chunk)
+                .doOnError(err -> {
+                    if (finalTraceCtx != null) {
+                        finalTraceCtx.markFailed(err.getMessage());
+                    }
+                })
+                .doFinally(signal -> {
+                    if (finalTraceCtx != null && traceCollector != null) {
+                        traceCollector.finishTrace(finalTraceCtx);
+                    }
+                    BaseContext.clearConversationId();
+                    BaseContext.clearSessionMode();
+                });
+    }
+
+    /**
+     * 外部 Agent 不消耗 Token：显式置零而非 null
+     *
+     * <p>语义是"确实没花"，不是"未知"——成本核算与 A/B 曝光都按 0 处理。
+     */
+    private ExecuteResult.TokenUsage zeroTokenUsage() {
+        ExecuteResult.TokenUsage usage = new ExecuteResult.TokenUsage();
+        usage.setPromptTokens(0);
+        usage.setCompletionTokens(0);
+        usage.setTotalTokens(0);
+        return usage;
+    }
+
     @Override
     public String getEngineName() {
         return "DefaultAgentExecutionEngine";
@@ -459,6 +590,12 @@ public class DefaultAgentExecutionEngine implements AgentExecutionEngine {
             task = applyUserPromptHook(businessType, task, agentConfig, conversationId, true);
             task = applySessionStartHook(businessType, task, agentConfig, conversationId);
             task = appendPendingSteering(task, conversationId);
+
+            // 外部 Agent 分支：不走模型，外部产出以单个 FINAL chunk 返回
+            if (isExternalAgent(agentConfig)) {
+                return buildExternalAgentStream(businessType, task, agentConfig, conversationId,
+                        Collections.emptyList(), traceCtx);
+            }
 
             String prompt = promptLoader.fillTemplate(promptTemplate, task);
 
@@ -540,6 +677,12 @@ public class DefaultAgentExecutionEngine implements AgentExecutionEngine {
             task = applyUserPromptHook(businessType, task, agentConfig, conversationId, true);
             task = applySessionStartHook(businessType, task, agentConfig, conversationId);
             task = appendPendingSteering(task, conversationId);
+
+            // 外部 Agent 分支：不走模型，外部产出以单个 FINAL chunk 返回
+            if (isExternalAgent(agentConfig)) {
+                return buildExternalAgentStream(businessType, task, agentConfig, conversationId,
+                        contents, null);
+            }
 
             String prompt = promptLoader.fillTemplate(promptTemplate, task);
 

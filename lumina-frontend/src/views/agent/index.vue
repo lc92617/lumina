@@ -23,6 +23,12 @@
       <el-table-column prop="agentId" label="ID" width="80" />
       <el-table-column prop="agentName" :label="t('agent.name')" />
       <el-table-column prop="agentType" :label="t('agent.type')" width="130" />
+      <el-table-column :label="t('agent.externalProtocol')" width="120">
+        <template #default="{ row }">
+          <el-tag v-if="row.external" size="small" type="warning">{{ getExternalProtocol(row) }}</el-tag>
+          <span v-else style="color: var(--lumina-text-muted)">—</span>
+        </template>
+      </el-table-column>
       <el-table-column :label="t('agent.runtimePrompt')" min-width="220">
         <template #default="{ row }">
           <div class="prompt-cell">
@@ -51,15 +57,67 @@
         </template>
       </el-table-column>
       <el-table-column prop="createTime" :label="t('common.createTime')" width="180" />
-      <el-table-column :label="t('common.actions')" width="210" fixed="right">
+      <el-table-column :label="t('common.actions')" width="330" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="handleView(row)">{{ t('common.view') }}</el-button>
           <el-button link type="primary" @click="handleEdit(row)">{{ t('common.edit') }}</el-button>
           <el-button link type="success" @click="handleExportBundle(row)">{{ t('share.exportBundle') }}</el-button>
+          <el-button v-if="row.external" link type="warning" :loading="externalLoading" @click="handleTestExternal(row)">
+            {{ t('agent.externalTest') }}
+          </el-button>
+          <el-button
+            v-if="row.external && getExternalProtocol(row) === 'A2A'"
+            link
+            type="warning"
+            @click="handleDiscoverCard(row)"
+          >
+            {{ t('agent.externalDiscover') }}
+          </el-button>
           <el-button link type="danger" @click="handleDelete(row)">{{ t('common.delete') }}</el-button>
         </template>
       </el-table-column>
     </LumTablePanel>
+
+    <!-- 外部 Agent 连通性测试结果 -->
+    <el-dialog v-model="testDialogVisible" :title="t('agent.externalTest')" width="520px">
+      <el-descriptions v-if="testResult" :column="1" border>
+        <el-descriptions-item :label="t('agent.testSuccess')">
+          <el-tag :type="testResult.success ? 'success' : 'danger'" size="small">
+            {{ testResult.success ? t('common.success') : t('agent.testFailed') }}
+          </el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item v-if="testResult.status != null" :label="t('agent.testStatus')">
+          {{ testResult.status }}
+        </el-descriptions-item>
+        <el-descriptions-item v-if="testResult.latencyMs != null" :label="t('agent.testLatency')">
+          {{ testResult.latencyMs }} ms
+        </el-descriptions-item>
+        <el-descriptions-item v-if="testResult.error" :label="t('agent.testError')">
+          {{ testResult.error }}
+        </el-descriptions-item>
+        <el-descriptions-item v-if="testResult.preview" :label="t('agent.testPreview')">
+          <span style="white-space: pre-wrap; word-break: break-all">{{ testResult.preview }}</span>
+        </el-descriptions-item>
+      </el-descriptions>
+    </el-dialog>
+
+    <!-- 外部 Agent 能力卡片（A2A 发现结果） -->
+    <el-dialog v-model="cardDialogVisible" :title="t('agent.externalDiscover')" width="560px">
+      <el-descriptions v-if="cardResult" :column="1" border>
+        <el-descriptions-item :label="t('agent.cardName')">{{ cardResult.name || '—' }}</el-descriptions-item>
+        <el-descriptions-item :label="t('agent.description')">
+          {{ cardResult.description || '—' }}
+        </el-descriptions-item>
+        <el-descriptions-item :label="t('agent.cardUrl')">{{ cardResult.url || '—' }}</el-descriptions-item>
+        <el-descriptions-item v-if="cardResult.skills?.length" :label="t('agent.cardSkills')">
+          <div v-for="(s, i) in cardResult.skills" :key="i" class="card-skill">
+            <strong>{{ s.name }}</strong>
+            <span style="color: var(--lumina-text-muted)"> {{ s.description }}</span>
+          </div>
+        </el-descriptions-item>
+      </el-descriptions>
+      <div class="form-tip" style="margin-top: 12px">{{ t('agent.cardNotSavedTip') }}</div>
+    </el-dialog>
   </div>
 </template>
 
@@ -71,10 +129,10 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
-import { listAgents, deleteAgent, updateAgent } from '@/api/modules/agent'
+import { listAgents, deleteAgent, updateAgent, testExternalAgent, discoverExternalAgentCard } from '@/api/modules/agent'
 import { exportBundle } from '@/api/modules/share'
 import { getActivePrompt, type PromptVO } from '@/api/modules/prompt'
-import type { AgentVO, QueryAgentDTO } from '@/types/api'
+import type { AgentVO, QueryAgentDTO, ExternalAgentCardVO, ExternalTestVO } from '@/types/api'
 import { useTable } from '@/composables/useTable'
 import { PageHeader, LumTablePanel, type SearchField } from '@/components/common'
 
@@ -97,10 +155,61 @@ const searchFields = computed<SearchField[]>(() => [
       { label: 'ReAct', value: 'ReAct' },
       { label: 'Simple', value: 'simple' },
       { label: 'Tool', value: 'tool' },
-      { label: 'PlanAndExecute', value: 'PlanAndExecute' }
+      { label: 'PlanAndExecute', value: 'PlanAndExecute' },
+      { label: 'External', value: 'External' }
     ]
   }
 ])
+
+/** 解析外部 Agent 的协议（externalConfig 为 JSON 字符串） */
+const externalProtocolCache = new Map<number, string>()
+const getExternalProtocol = (row: AgentVO): string => {
+  if (!row.external) return ''
+  if (externalProtocolCache.has(row.agentId)) return externalProtocolCache.get(row.agentId)!
+  let protocol = ''
+  try {
+    protocol = row.externalConfig ? (JSON.parse(row.externalConfig).protocol || '') : ''
+  } catch {
+    protocol = ''
+  }
+  externalProtocolCache.set(row.agentId, protocol)
+  return protocol
+}
+
+// 外部 Agent 测试连接 / 发现卡片
+const testDialogVisible = ref(false)
+const testResult = ref<ExternalTestVO | null>(null)
+const cardDialogVisible = ref(false)
+const cardResult = ref<ExternalAgentCardVO | null>(null)
+const externalLoading = ref(false)
+
+const handleTestExternal = async (row: AgentVO) => {
+  try {
+    await ElMessageBox.confirm(t('agent.testConfirm', { name: row.agentName }), t('common.tip'), { type: 'warning' })
+  } catch {
+    return // 用户取消
+  }
+  externalLoading.value = true
+  try {
+    const res = await testExternalAgent(row.agentId)
+    testResult.value = res.data || null
+    testDialogVisible.value = true
+  } catch {
+    // 拦截器已弹错
+  } finally {
+    externalLoading.value = false
+  }
+}
+
+const handleDiscoverCard = async (row: AgentVO) => {
+  try {
+    const res = await discoverExternalAgentCard(row.agentId)
+    cardResult.value = res.data || null
+    cardDialogVisible.value = true
+  } catch {
+    // 拦截器已弹错
+  }
+}
 
 const { loading, tableData, pagination, loadData } = useTable<AgentVO>(
   (params) => listAgents({ ...queryForm, ...params })
@@ -208,5 +317,9 @@ onMounted(() => reloadData())
 .prompt-name {
   color: var(--lumina-text-secondary);
   font-size: var(--lumina-font-size-sm);
+}
+
+.card-skill {
+  margin-bottom: 4px;
 }
 </style>

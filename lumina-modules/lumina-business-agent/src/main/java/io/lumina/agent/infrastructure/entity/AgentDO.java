@@ -55,6 +55,22 @@ public class AgentDO implements Serializable {
     private String subAgents;
 
     /**
+     * 外部 Agent 配置 JSON（agent_type='External' 时非空）
+     *
+     * <p>结构见 {@code io.lumina.agent.external.ExternalAgentConfig}：
+     * protocol/endpoint/method/headers/bodyTemplate/responseTextPath 等。
+     * 不含凭据——凭据独立存 {@link #apiKeyEnc}。
+     */
+    @TableField("external_config")
+    private String externalConfig;
+
+    /**
+     * 外部 Agent 访问凭据密文（AES-GCM，CryptoUtil 加解密）
+     */
+    @TableField("api_key_enc")
+    private String apiKeyEnc;
+
+    /**
      * 工具列表（逗号分隔）
      */
     @TableField("tools")

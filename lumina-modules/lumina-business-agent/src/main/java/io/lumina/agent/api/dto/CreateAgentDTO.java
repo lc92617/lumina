@@ -75,6 +75,25 @@ public class CreateAgentDTO implements Serializable {
     private String subAgents;
 
     /**
+     * 外部 Agent 配置（仅 agentType='External' 时使用）
+     *
+     * <p>结构化对象，Controller 序列化为 JSON 存入 external_config 列。
+     *
+     * @since 3.15.0
+     */
+    private ExternalAgentConfigDTO externalConfig;
+
+    /**
+     * 外部 Agent 访问凭据（明文入参，服务端加密存储，不回显）
+     *
+     * <p>更新时留空表示保留原值。
+     *
+     * @since 3.15.0
+     */
+    @Size(max = 500, message = "访问凭据长度不能超过 500 个字符")
+    private String externalApiKey;
+
+    /**
      * LLM 配置 DTO（字段与前端 LlmConfig 对齐，同时兼容 AgentConfig.LLMConfig）
      */
     @Data

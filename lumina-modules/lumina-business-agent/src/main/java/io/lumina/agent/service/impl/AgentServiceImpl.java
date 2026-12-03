@@ -4,6 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.lumina.agent.domain.model.Agent;
 import io.lumina.agent.engine.AgentExecutionEngine;
+import io.lumina.agent.external.A2aClient;
+import io.lumina.agent.external.ExternalAgentCard;
+import io.lumina.agent.external.ExternalAgentConfig;
+import io.lumina.agent.external.ExternalAgentExecutor;
+import io.lumina.agent.external.ExternalAgentOutcome;
 import io.lumina.agent.infrastructure.entity.AgentDO;
 import io.lumina.agent.infrastructure.entity.ConversationDO;
 import io.lumina.agent.infrastructure.entity.PromptDO;
@@ -22,6 +27,7 @@ import io.lumina.agent.security.AgentRateLimiter;
 import io.lumina.agent.security.ContentModerationService;
 import io.lumina.agent.security.OutputSanitizer;
 import io.lumina.agent.security.PromptInjectionFilter;
+import io.lumina.agent.security.ExternalContentSanitizer;
 import io.lumina.agent.service.AbTestService;
 import io.lumina.agent.service.AgentService;
 import io.lumina.agent.service.BudgetService;
@@ -91,6 +97,9 @@ public class AgentServiceImpl implements AgentService {
 
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
+    /** 连通性测试的默认探针任务 */
+    private static final String DEFAULT_PROBE_TASK = "ping";
+
     // 可选依赖（Bean 不一定存在），保留字段注入 + required=false
     @Autowired(required = false)
     private ContentModerationService contentModerationService;
@@ -103,6 +112,18 @@ public class AgentServiceImpl implements AgentService {
 
     @Autowired(required = false)
     private ReflectiveMemoryService reflectiveMemoryService;
+
+    /** A2A 客户端（外部 Agent 发现能力卡片时使用） */
+    @Autowired(required = false)
+    private A2aClient a2aClient;
+
+    /** 外部 Agent 执行器（连通性测试时使用） */
+    @Autowired(required = false)
+    private ExternalAgentExecutor externalAgentExecutor;
+
+    /** 外部内容安检（可选装配，缺失时放行） */
+    @Autowired(required = false)
+    private ExternalContentSanitizer contentSanitizer;
 
     @Autowired
     @Qualifier("agentTaskExecutor")
@@ -184,6 +205,13 @@ public class AgentServiceImpl implements AgentService {
         }
         if (agent.getSubAgents() != null) {
             existingAgent.setSubAgents(agent.getSubAgents());
+        }
+        if (agent.getExternalConfig() != null) {
+            existingAgent.setExternalConfig(agent.getExternalConfig());
+        }
+        // 访问凭据：留空表示保留原值（setApiKeyFromPlain 对空值不做处理）
+        if (agent.hasApiKey()) {
+            existingAgent.setApiKeyEnc(agent.getApiKeyEnc());
         }
         if (agent.getTools() != null) {
             existingAgent.setTools(agent.getTools());
@@ -274,6 +302,82 @@ public class AgentServiceImpl implements AgentService {
     }
 
     @Override
+    public ExternalAgentCard discoverExternalAgentCard(Long agentId) {
+        Agent agent = getAgentById(agentId);
+        ExternalAgentConfig config = requireExternalConfig(agent);
+        if (!ExternalAgentConfig.PROTOCOL_A2A.equalsIgnoreCase(config.getProtocol())) {
+            throw new BusinessException(ErrorCode.EXTERNAL_AGENT_CONFIG_INVALID,
+                    "仅 A2A 协议支持发现能力卡片，当前协议: " + config.getProtocol());
+        }
+        if (a2aClient == null) {
+            throw new BusinessException(ErrorCode.AGENT_EXECUTE_FAILED, "A2A 客户端未装配");
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode card = a2aClient.fetchAgentCard(config.getEndpoint());
+            ExternalAgentCard result = new ExternalAgentCard();
+            result.setName(screen(card.path("name").asText(null), config));
+            result.setDescription(screen(card.path("description").asText(null), config));
+            result.setUrl(card.path("url").asText(null));
+            List<ExternalAgentCard.Skill> skills = new ArrayList<>();
+            for (com.fasterxml.jackson.databind.JsonNode skill : card.path("skills")) {
+                ExternalAgentCard.Skill s = new ExternalAgentCard.Skill();
+                s.setName(screen(skill.path("name").asText(null), config));
+                s.setDescription(screen(skill.path("description").asText(null), config));
+                skills.add(s);
+            }
+            result.setSkills(skills);
+            return result;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.EXTERNAL_AGENT_CALL_FAILED,
+                    "获取 Agent Card 失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public ExternalAgentOutcome testExternalAgent(Long agentId, String probeTask) {
+        Agent agent = getAgentById(agentId);
+        ExternalAgentConfig config = requireExternalConfig(agent);
+        if (externalAgentExecutor == null) {
+            throw new BusinessException(ErrorCode.AGENT_EXECUTE_FAILED, "外部 Agent 执行器未装配");
+        }
+        String probe = StringUtils.hasText(probeTask) ? probeTask : DEFAULT_PROBE_TASK;
+        return externalAgentExecutor.execute(config, probe, null);
+    }
+
+    /** 解析并校验外部 Agent 配置（必须先确认该 Agent 确实是外部 Agent） */
+    private ExternalAgentConfig requireExternalConfig(Agent agent) {
+        if (!agent.isExternal()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该 Agent 不是外部 Agent");
+        }
+        if (!StringUtils.hasText(agent.getExternalConfig())) {
+            throw new BusinessException(ErrorCode.EXTERNAL_AGENT_CONFIG_INVALID, "外部 Agent 未配置调用参数");
+        }
+        ExternalAgentConfig config;
+        try {
+            config = objectMapper.readValue(agent.getExternalConfig(), ExternalAgentConfig.class);
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.EXTERNAL_AGENT_CONFIG_INVALID,
+                    "外部 Agent 配置解析失败: " + e.getMessage());
+        }
+        if (!StringUtils.hasText(config.getEndpoint())) {
+            throw new BusinessException(ErrorCode.EXTERNAL_AGENT_CONFIG_INVALID, "外部 Agent 未配置端点");
+        }
+        config.setAgentId(agent.getAgentId());
+        config.setAgentName(agent.getAgentName());
+        return config;
+    }
+
+    /** 出口安检：远端卡片内容是外部可控的提示注入源 */
+    private String screen(String text, ExternalAgentConfig config) {
+        if (text == null || text.isBlank() || contentSanitizer == null) {
+            return text;
+        }
+        return contentSanitizer.sanitize(text, "external-card:" + config.getProtocol());
+    }
+
+    @Override
     public String executeAgent(Long agentId, String task, String conversationUuid) {
         return executeAgentForResult(agentId, task, conversationUuid).getResult();
     }
@@ -358,7 +462,10 @@ public class AgentServiceImpl implements AgentService {
             }
 
             // Reflective Memory: 异步提取关键事实（不阻塞用户响应）
-            triggerReflectiveMemory(agentId, sessionId, task, sanitizedResult);
+            // 外部 Agent 没有 LLM，跳过事实提取
+            if (!agent.isExternal()) {
+                triggerReflectiveMemory(agentId, sessionId, task, sanitizedResult);
+            }
 
             // 记录同步执行的 token 用量到 task 表（供成本/预算统计）
             recordSyncTask(agentId, result);
@@ -851,6 +958,19 @@ public class AgentServiceImpl implements AgentService {
                         llmConfig.getModelType(), llmConfig.getModelName());
             } catch (Exception e) {
                 log.warn("解析 Agent LLM 配置失败，使用全局默认: {}", e.getMessage());
+            }
+        }
+
+        // 解析外部 Agent 配置（agentType='External'）
+        if (StringUtils.hasText(agent.getExternalConfig())) {
+            try {
+                ExternalAgentConfig externalConfig = objectMapper
+                        .readValue(agent.getExternalConfig(), ExternalAgentConfig.class);
+                externalConfig.setAgentId(agent.getAgentId());
+                externalConfig.setAgentName(agent.getAgentName());
+                config.setExternalConfig(externalConfig);
+            } catch (Exception e) {
+                log.warn("解析外部 Agent 配置失败: {}", e.getMessage());
             }
         }
 

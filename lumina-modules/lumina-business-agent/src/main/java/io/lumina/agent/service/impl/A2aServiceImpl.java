@@ -235,6 +235,17 @@ public class A2aServiceImpl implements A2aService {
         card.setAgentId(agent.getAgentId());
         card.setName(agent.getAgentName());
         card.setDescription(agent.getDescription() != null ? agent.getDescription() : "");
+        // 外部 Agent：优先展示远端声明的能力卡片（发现动作写入 external_config）
+        io.lumina.agent.external.ExternalAgentCard discovered =
+                io.lumina.agent.external.ExternalAgentCard.parseDiscoveredCard(agent.getExternalConfig());
+        if (discovered != null) {
+            if (discovered.getName() != null && !discovered.getName().isBlank()) {
+                card.setName(discovered.getName());
+            }
+            if (discovered.getDescription() != null && !discovered.getDescription().isBlank()) {
+                card.setDescription(discovered.getDescription());
+            }
+        }
         card.setUrl(baseUrl + "/v1/a2a/agents/" + agent.getAgentId());
         card.setVersion("1.0.0");
         card.setProtocolVersion("0.3.0");

@@ -1,5 +1,6 @@
 package io.lumina.agent.domain.enums;
 
+import io.lumina.agent.external.ExternalAgentConfig;
 import lombok.Getter;
 
 /**
@@ -29,7 +30,12 @@ public enum AgentTypeEnum {
     /**
      * RAG Agent（检索增强生成）
      */
-    RAG("RAG", "检索增强生成 Agent");
+    RAG("RAG", "检索增强生成 Agent"),
+
+    /**
+     * 外部 Agent（运行在本系统之外，按注册端点委派）
+     */
+    EXTERNAL(ExternalAgentConfig.AGENT_TYPE, "外部 Agent（跨系统委派）");
 
     /**
      * 类型代码
@@ -56,5 +62,15 @@ public enum AgentTypeEnum {
             }
         }
         throw new IllegalArgumentException("未知的 Agent 类型: " + code);
+    }
+
+    /**
+     * 判断是否为外部 Agent 类型
+     *
+     * <p>大小写不敏感。未知类型（含历史遗留的自定义值）一律返回 false——
+     * 走原生 ReAct 兜底路径，不因类型识别失败而中断执行。
+     */
+    public static boolean isExternal(String code) {
+        return code != null && EXTERNAL.code.equalsIgnoreCase(code.trim());
     }
 }
