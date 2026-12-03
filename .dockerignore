@@ -7,6 +7,21 @@
 *.md
 docs/
 
+# 前端工程（Java 镜像构建完全不需要；前端镜像使用 lumina-frontend/.dockerignore 独立上下文）
+# 排除可避免把 node_modules 上万文件传给 Docker，显著加速构建
+lumina-frontend/
+
+# 示例与教程素材（不参与编译）
+examples/
+tutorials/
+
+# 本地数据与 IDE / 工具目录
+data/
+.idea/
+.playwright-mcp/
+.zcode/
+
+
 # IDE
 .idea/
 .vscode/

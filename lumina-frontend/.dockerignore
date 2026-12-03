@@ -1,0 +1,31 @@
+# 依赖与构建产物（不进入镜像构建上下文）
+node_modules
+dist
+dist-ssr
+*.local
+
+# 版本控制 / 编辑器
+.git
+.gitignore
+.idea
+.vscode
+*.iml
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+*.tmp
+*.bak
+
+# 测试与文档
+coverage
+.vitest
+README.md
+DESIGN.md
+ENV_CONFIG.md
+
+# Docker 自身文件
+Dockerfile
+.dockerignore

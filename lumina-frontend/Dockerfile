@@ -7,6 +7,11 @@ FROM node:20-alpine AS builder
 # 安装 pnpm（钉住大版本，与 CI/本地一致；新版默认拦截依赖构建脚本）
 RUN npm install -g pnpm@10
 
+# 构建期可注入的运行时配置
+# 默认 /api：容器内由 Nginx 反向代理到同网络中的 gateway:8080（同源，无需跨域）
+ARG VITE_API_BASE_URL=/api
+ARG VITE_APP_TITLE=Lumina
+
 WORKDIR /app
 
 # 复制 lock 文件利用缓存
@@ -17,6 +22,10 @@ RUN pnpm install --frozen-lockfile
 
 # 复制源代码
 COPY . .
+
+# 写入生产环境变量（覆盖仓库中的 .env.production，保证容器内同源调用）
+RUN printf 'VITE_API_BASE_URL=%s\nVITE_APP_TITLE=%s\nVITE_USE_MOCK=false\nVITE_DEBUG=false\n' \
+    "$VITE_API_BASE_URL" "$VITE_APP_TITLE" > .env.production
 
 # 构建生产版本
 RUN pnpm build

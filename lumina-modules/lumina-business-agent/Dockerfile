@@ -7,6 +7,18 @@ FROM maven:3.9-eclipse-temurin-21 AS builder
 
 WORKDIR /app
 
+# 镜像 Maven Central 到国内源（规避直连偶发 Read timed out）
+RUN mkdir -p /root/.m2 && printf '%s\n' \
+    '<settings>' \
+    '  <mirrors>' \
+    '    <mirror>' \
+    '      <id>central-mirror</id>' \
+    '      <mirrorOf>central</mirrorOf>' \
+    '      <url>https://mirrors.cloud.tencent.com/nexus/repository/maven-public</url>' \
+    '    </mirror>' \
+    '  </mirrors>' \
+    '</settings>' > /root/.m2/settings.xml
+
 # 先复制所有 pom.xml 利用 Docker 缓存加速依赖下载（含聚合器 pom）
 COPY pom.xml ./
 COPY lumina-common/pom.xml lumina-common/
@@ -18,8 +30,6 @@ COPY lumina-modules/lumina-business-base/pom.xml lumina-modules/lumina-business-
 COPY lumina-modules/lumina-business-agent/pom.xml lumina-modules/lumina-business-agent/
 COPY lumina-modules/lumina-business-notification/pom.xml lumina-modules/lumina-business-notification/
 COPY lumina-standalone/pom.xml lumina-standalone/
-RUN mvn dependency:go-offline -B || true
-
 # 复制全部源码并构建指定模块（含依赖模块）
 COPY lumina-common lumina-common
 COPY lumina-framework lumina-framework
@@ -27,7 +37,9 @@ COPY lumina-agent-core lumina-agent-core
 COPY lumina-modules/lumina-business-base lumina-modules/lumina-business-base
 COPY lumina-modules/lumina-business-agent lumina-modules/lumina-business-agent
 COPY lumina-modules/lumina-business-notification lumina-modules/lumina-business-notification
-RUN mvn clean package -pl lumina-modules/lumina-business-agent -am -DskipTests -B
+# 依赖在 package 时按需下载（go-offline 预热需下载全部插件依赖，耗时不成比例且易卡顿）
+RUN printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf \
+    && mvn -T 1C clean package -pl lumina-modules/lumina-business-agent -am -Dmaven.test.skip=true -B
 
 # 阶段2：运行应用
 FROM eclipse-temurin:21-jre-alpine

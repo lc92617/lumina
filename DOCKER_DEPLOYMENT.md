@@ -66,7 +66,17 @@ docker-compose logs -f
 
 ### 单独构建 Docker 镜像
 
-后端为多模块项目，Docker 构建上下文必须是项目根目录：
+推荐使用一键构建脚本（在 WSL/Linux 环境执行）：
+
+```bash
+./scripts/build-images.sh          # 构建全部镜像（前端 + 网关 + 两个后端服务）
+./scripts/build-images.sh frontend # 仅构建前端
+./scripts/build-images.sh gateway  # 仅构建网关
+./scripts/build-images.sh backend  # 仅构建两个后端服务（business-base + agent-service）
+TAG=1.0.0 ./scripts/build-images.sh  # 指定镜像 tag
+```
+
+也可以手动构建（后端为多模块项目，Docker 构建上下文必须是项目根目录）：
 
 ```bash
 # Gateway
@@ -78,9 +88,12 @@ docker build -f lumina-modules/lumina-business-base/Dockerfile -t lumina-busines
 # Agent Service
 docker build -f lumina-modules/lumina-business-agent/Dockerfile -t lumina-agent-service .
 
-# Frontend
+# Frontend（构建上下文是前端目录本身）
 docker build -f lumina-frontend/Dockerfile -t lumina-frontend ./lumina-frontend
 ```
+
+> 前端镜像默认 `VITE_API_BASE_URL=/api`，由容器内 Nginx 反向代理到同网络的 `gateway:8080`（同源无跨域）。
+> 需要指向外部 API 时：`docker build --build-arg VITE_API_BASE_URL=https://api.example.com ...`
 
 ### 5. 访问服务
 
