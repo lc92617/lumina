@@ -7,13 +7,6 @@ FROM node:20-alpine AS builder
 # 安装 pnpm（钉住大版本，与 CI/本地一致；新版默认拦截依赖构建脚本）
 RUN npm install -g pnpm@10
 
-# 构建期可注入的运行时配置
-# 注意：前端所有 API 路径已自带 /api 前缀（如 /api/v1/base/auth/login），
-# 此处必须留空（同源相对路径），由前置/容器 Nginx 将 /api 反代到 gateway。
-# 若指向独立网关域名，可 --build-arg VITE_API_BASE_URL=https://gw.example.com
-ARG VITE_API_BASE_URL=
-ARG VITE_APP_TITLE=Lumina
-
 WORKDIR /app
 
 # 复制 lock 文件利用缓存
@@ -24,10 +17,6 @@ RUN pnpm install --frozen-lockfile
 
 # 复制源代码
 COPY . .
-
-# 写入生产环境变量（覆盖仓库中的 .env.production，保证容器内同源调用）
-RUN printf 'VITE_API_BASE_URL=%s\nVITE_APP_TITLE=%s\nVITE_USE_MOCK=false\nVITE_DEBUG=false\n' \
-    "$VITE_API_BASE_URL" "$VITE_APP_TITLE" > .env.production
 
 # 构建生产版本
 RUN pnpm build
