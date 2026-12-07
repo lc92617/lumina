@@ -92,8 +92,10 @@ docker build -f lumina-modules/lumina-business-agent/Dockerfile -t lumina-agent-
 docker build -f lumina-frontend/Dockerfile -t lumina-frontend ./lumina-frontend
 ```
 
-> 前端镜像默认 `VITE_API_BASE_URL=/api`，由容器内 Nginx 反向代理到同网络的 `gateway:8080`（同源无跨域）。
-> 需要指向外部 API 时：`docker build --build-arg VITE_API_BASE_URL=https://api.example.com ...`
+> 前端镜像默认 `VITE_API_BASE_URL` 为空（同源相对路径）。注意：前端 API 路径已自带 `/api` 前缀
+> （如 `/api/v1/base/auth/login`），baseURL 不能再设 `/api`，否则会出现 `/api/api/v1/...` 双前缀。
+> `/api` 由 Nginx（前置或容器内）反向代理到同网络的 `gateway:8080`。
+> 需要指向独立网关域名时：`docker build --build-arg VITE_API_BASE_URL=https://gw.example.com ...`
 
 ### 5. 访问服务
 

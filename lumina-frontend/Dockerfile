@@ -8,8 +8,10 @@ FROM node:20-alpine AS builder
 RUN npm install -g pnpm@10
 
 # 构建期可注入的运行时配置
-# 默认 /api：容器内由 Nginx 反向代理到同网络中的 gateway:8080（同源，无需跨域）
-ARG VITE_API_BASE_URL=/api
+# 注意：前端所有 API 路径已自带 /api 前缀（如 /api/v1/base/auth/login），
+# 此处必须留空（同源相对路径），由前置/容器 Nginx 将 /api 反代到 gateway。
+# 若指向独立网关域名，可 --build-arg VITE_API_BASE_URL=https://gw.example.com
+ARG VITE_API_BASE_URL=
 ARG VITE_APP_TITLE=Lumina
 
 WORKDIR /app

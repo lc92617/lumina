@@ -248,8 +248,9 @@ services:
       context: ./lumina-frontend
       dockerfile: Dockerfile
       args:
-        # 同源相对路径：浏览器 -> Nginx(/api) -> gateway:8080，避免跨域
-        - VITE_API_BASE_URL=/api
+        # 留空：前端 API 路径已自带 /api 前缀，axios baseURL 不能再叠加 /api
+        # 链路：浏览器 /api/v1/... -> 前置 Nginx -> 容器 Nginx -> gateway:8080
+        - VITE_API_BASE_URL=
     container_name: lumina-frontend
     restart: unless-stopped
     ports:
