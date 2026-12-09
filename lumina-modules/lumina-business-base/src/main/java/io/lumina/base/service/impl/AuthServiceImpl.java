@@ -4,14 +4,20 @@ import io.lumina.base.api.dto.LoginDTO;
 import io.lumina.base.api.vo.LoginVO;
 import io.lumina.base.domain.model.Role;
 import io.lumina.base.domain.model.User;
+import io.lumina.base.infrastructure.entity.PermissionDO;
 import io.lumina.base.infrastructure.entity.RoleDO;
+import io.lumina.base.infrastructure.entity.TenantDO;
 import io.lumina.base.infrastructure.entity.UserDO;
+import io.lumina.base.infrastructure.mapper.TenantMapper;
 import io.lumina.base.infrastructure.mapper.UserMapper;
 import io.lumina.base.infrastructure.mapper.RoleMapper;
 import io.lumina.base.infrastructure.mapper.PermissionMapper;
 import io.lumina.base.service.AuthService;
 import io.lumina.base.service.OnlineUserService;
+import io.lumina.common.core.BaseContext;
 import io.lumina.common.core.ErrorCode;
+import io.lumina.common.core.LoginContext;
+import io.lumina.common.core.LoginUser;
 import io.lumina.common.core.R;
 import io.lumina.common.exception.BusinessException;
 import io.lumina.common.util.JwtUtil;
@@ -22,6 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -37,6 +44,8 @@ import java.util.stream.Collectors;
 public class AuthServiceImpl implements AuthService {
 
     private final UserMapper userMapper;
+
+    private final TenantMapper tenantMapper;
 
     private final RoleMapper roleMapper;
 
@@ -78,8 +87,8 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginVO loginByUserId(Long userId) {
-        UserDO userDO = userMapper.selectById(userId);
-        if (userDO == null || userDO.getDeleted() == 1) {
+        UserDO userDO = userMapper.selectByUserId(userId);
+        if (userDO == null) {
             throw new BusinessException(ErrorCode.LOGIN_FAILED, "用户不存在");
         }
         if (userDO.getStatus() == 0) {
@@ -92,6 +101,16 @@ public class AuthServiceImpl implements AuthService {
      * 装载角色/权限并签发 JWT（账号密码登录与 OAuth2 三方登录共用）
      */
     private LoginVO issueLogin(UserDO userDO) {
+        LoginContext previous = BaseContext.current();
+        BaseContext.setCurrent(new LoginContext(userDO.getTenantId(), userDO.getUserId(), userDO.getUsername(), null, null));
+        try {
+            return issueTenantLogin(userDO);
+        } finally {
+            BaseContext.setCurrent(previous);
+        }
+    }
+
+    private LoginVO issueTenantLogin(UserDO userDO) {
         // 1. 转换为领域模型
         User user = toDomain(userDO);
 
@@ -157,6 +176,67 @@ public class AuthServiceImpl implements AuthService {
                 user.getUserId(), user.getUsername(), user.getTenantId(), user.getRoleCodes());
 
         return loginVO;
+    }
+
+    /**
+     * 在应用建立短会话时查询当前有效授权，避免用旧 JWT 权限持续续签。
+     */
+    @Override
+    public WealthAppGrant getWealthAppGrant(String token) {
+        if (!jwtUtil.validateToken(token) || redisCacheManager.isTokenBlacklisted(token)) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        LoginUser login = jwtUtil.parseTokenToLoginUser(token);
+        if (login.getUserId() == null || login.getTenantId() == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        UserDO user = userMapper.selectByUserId(login.getUserId());
+        if (user == null || !Objects.equals(user.getTenantId(), login.getTenantId())
+                || !Integer.valueOf(1).equals(user.getStatus())) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        if (user.getTenantId() != 0L) {
+            TenantDO tenant = tenantMapper.selectById(user.getTenantId());
+            if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())
+                    || (tenant.getExpireTime() != null && !tenant.getExpireTime().isAfter(LocalDateTime.now()))) {
+                throw new BusinessException(ErrorCode.UNAUTHORIZED);
+            }
+        }
+        LoginContext previous = BaseContext.current();
+        BaseContext.setCurrent(new LoginContext(user.getTenantId(), user.getUserId(), user.getUsername(), null, null));
+        List<String> permissions;
+        boolean administrator;
+        try {
+            List<RoleDO> roles = roleMapper.selectRolesByUserId(user.getUserId()).stream()
+                    .filter(role -> Objects.equals(role.getTenantId(), user.getTenantId()) && Integer.valueOf(1).equals(role.getStatus()))
+                    .toList();
+            administrator = user.getTenantId() == 0L && roles.stream()
+                    .anyMatch(role -> "SUPER_ADMIN".equals(role.getRoleCode()));
+            List<Long> roleIds = roles.stream().map(RoleDO::getRoleId).toList();
+            List<Long> permissionIds = roleIds.isEmpty() ? List.of() : roleMapper.selectPermissionIdsByRoleIds(roleIds);
+            permissions = permissionIds.isEmpty() ? List.of() : permissionMapper.selectPermissionsByIds(permissionIds)
+                    .stream()
+                    .filter(permission -> Integer.valueOf(1).equals(permission.getStatus()))
+                    .map(PermissionDO::getPermissionCode)
+                    .filter(code -> code != null && code.startsWith("wealth:app:") && !"wealth:app:access".equals(code))
+                    .distinct()
+                    .toList();
+        } finally {
+            BaseContext.setCurrent(previous);
+        }
+        return new WealthAppGrant(user.getTenantId(), user.getUserId(), user.getUsername(),
+                login.getExpireTime(), permissions, administrator);
+    }
+
+    @Override
+    public WealthPilotGrant getWealthPilotGrant(String token) {
+        String permission = "wealth:app:wealth-pilot";
+        WealthAppGrant grant = getWealthAppGrant(token);
+        if (!grant.permissions().contains(permission)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        return new WealthPilotGrant(grant.tenantId(), grant.userId(), grant.username(),
+                grant.expiration(), List.of(permission));
     }
 
     @Override

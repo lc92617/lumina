@@ -52,6 +52,15 @@
         class="login-form"
         @submit.prevent="handleLogin"
       >
+        <el-form-item prop="tenantId">
+          <el-input
+            v-model="formData.tenantId"
+            :placeholder="t('login.tenantIdPlaceholder')"
+            :aria-label="t('login.tenantIdPlaceholder')"
+            inputmode="numeric"
+            size="large"
+          />
+        </el-form-item>
         <el-form-item prop="username">
           <el-input
             v-model="formData.username"
@@ -107,16 +116,18 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { User, Lock, Sunny, Moon } from '@element-plus/icons-vue'
 import { ElMessage, type FormInstance } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import request from '@/api/request'
+import { LOGIN_RETURN_KEY, WEALTH_ADVISOR_PATH, loginDestination } from '@/utils/app-redirect'
 import type { R } from '@/types/api'
 import { useUserStore, useAppStore } from '@/stores'
 
 const { t, locale, availableLocales } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 const appStore = useAppStore()
 
@@ -134,6 +145,7 @@ const formRef = ref<FormInstance>()
 const loading = ref(false)
 
 const formData = reactive({
+  tenantId: '',
   username: '',
   password: ''
 })
@@ -154,9 +166,17 @@ async function handleLogin() {
 
   loading.value = true
   try {
-    await userStore.login(formData.username, formData.password)
+    const tenant = formData.tenantId.trim()
+    const tenantId = tenant ? Number(tenant) : undefined
+    if (tenantId !== undefined && (!/^\d+$/.test(tenant) || !Number.isSafeInteger(tenantId))) {
+      ElMessage.error(t('login.invalidTenantId'))
+      return
+    }
+    await userStore.login(formData.username, formData.password, tenantId)
     ElMessage.success(t('login.success'))
-    router.push('/')
+    const destination = loginDestination(route.query.redirect)
+    if (destination.startsWith(WEALTH_ADVISOR_PATH)) window.location.replace(destination)
+    else await router.push(destination)
   } catch (err: any) {
     ElMessage.error(err?.message || t('login.error'))
   } finally {
@@ -178,6 +198,7 @@ onMounted(async () => {
 })
 
 function loginWithProvider(provider: string) {
+  sessionStorage.setItem(LOGIN_RETURN_KEY, loginDestination(route.query.redirect))
   const base = import.meta.env.VITE_API_BASE_URL || ''
   window.location.href = `${base}/api/v1/base/auth/oauth2/${provider}/authorize`
 }

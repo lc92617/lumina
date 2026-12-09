@@ -39,9 +39,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore, useUserStore } from '@/stores'
+import { WEALTH_ADVISOR_PATH, WEALTH_PILOT_LAUNCH } from '@/utils/app-redirect'
 import { useI18n } from 'vue-i18n'
 import { localizeTitle as translateTitle } from '@/utils'
 
@@ -103,6 +104,30 @@ const resolvePath = (parent?: string, child?: string) => {
   return `${base}/${child}`
 }
 
+const workspaceAccess = ref<boolean>()
+watch(() => userStore.token, async (token, _previous, onCleanup) => {
+  workspaceAccess.value = undefined
+  if (!token) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  try {
+    const result = await fetch(WEALTH_ADVISOR_PATH + 'api/access', {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal
+    })
+    if (result.ok) {
+      const { code, data } = await result.json()
+      if (!controller.signal.aborted && code === 200) {
+        workspaceAccess.value = Array.isArray(data?.tabs) && data.tabs.length > 0
+      }
+    } else if (result.status === 403) {
+      workspaceAccess.value = false
+    }
+  } catch {
+    // The standalone Wealth Pilot entry still works when the workspace is disabled.
+  }
+}, { immediate: true })
+
 const menuList = computed<MenuVO[]>(() => {
   const dashboard: MenuVO = {
     name: 'Dashboard',
@@ -110,7 +135,15 @@ const menuList = computed<MenuVO[]>(() => {
     title: t('menu.dashboard'),
     icon: 'Odometer'
   }
-  return [dashboard, ...(userStore.menus as MenuVO[] || [])]
+  const menus = [dashboard, ...(userStore.menus as MenuVO[] || [])]
+  if (workspaceAccess.value === true) {
+    menus.push({ name: 'WealthAdvisor', path: '/apps/wealth-advisor', title: t('menu.wealthAdvisor'), icon: 'TrendCharts' })
+  } else if (workspaceAccess.value === undefined
+      && userStore.userInfo?.permissions?.includes('wealth:app:wealth-pilot')
+      && !menus.some(menu => menu.path === WEALTH_PILOT_LAUNCH)) {
+    menus.push({ name: 'WealthPilot', path: WEALTH_PILOT_LAUNCH, title: 'Wealth Pilot', icon: 'TrendCharts' })
+  }
+  return menus
 })
 </script>
 

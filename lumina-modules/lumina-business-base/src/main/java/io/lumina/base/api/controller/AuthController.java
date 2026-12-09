@@ -3,7 +3,9 @@ package io.lumina.base.api.controller;
 import io.lumina.base.api.dto.LoginDTO;
 import io.lumina.base.api.vo.LoginVO;
 import io.lumina.base.service.AuthService;
+import io.lumina.common.core.ErrorCode;
 import io.lumina.common.core.R;
+import io.lumina.common.exception.BusinessException;
 import io.lumina.common.core.LoginUser;
 import io.lumina.common.util.JwtUtil;
 import io.lumina.framework.audit.annotation.Audit;
@@ -16,6 +18,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -90,6 +94,24 @@ public class AuthController {
             log.error("Token 解析失败", e);
             return R.fail(401, "Token 无效或已过期");
         }
+    }
+
+    @GetMapping("/apps/wealth-advisor/grant")
+    public ResponseEntity<R<AuthService.WealthAppGrant>> getWealthAppGrant(@RequestHeader("Authorization") String authorization) {
+        if (!authorization.startsWith("Bearer ")) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(R.success(authService.getWealthAppGrant(authorization.substring(7))));
+    }
+
+    @GetMapping("/apps/wealth-pilot/grant")
+    public ResponseEntity<R<AuthService.WealthPilotGrant>> getWealthPilotGrant(@RequestHeader("Authorization") String authorization) {
+        if (!authorization.startsWith("Bearer ")) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(R.success(authService.getWealthPilotGrant(authorization.substring(7))));
     }
 
     /**

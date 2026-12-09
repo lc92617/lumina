@@ -52,6 +52,7 @@ export default {
     deleteConfirm: 'Are you sure you want to delete this item? This action cannot be undone.'
   },
   menu: {
+    wealthAdvisor: 'Wealth Workspace',
     dashboard: 'Dashboard',
     agent: 'Agents',
     agentList: 'Agent List',
@@ -139,6 +140,8 @@ export default {
     subtitle: 'Intelligent Agent Management Platform',
     username: 'Username',
     password: 'Password',
+    tenantIdPlaceholder: 'Tenant ID (optional)',
+    invalidTenantId: 'Enter a valid tenant ID',
     usernamePlaceholder: 'Please enter username',
     passwordPlaceholder: 'Please enter password',
     submit: 'Login',

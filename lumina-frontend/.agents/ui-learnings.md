@@ -82,3 +82,18 @@
 - Observation: request.ts 响应拦截器统一按 R 结构解包（res.code === 200 判断），文件下载（responseType: 'blob'）没有 code 字段会掉进业务错误分支直接报"请求失败"
 - Action: 下载需求必须在拦截器最前面加 `if (response.config.responseType === 'blob') return response` 直通分支，调用方用 `res.data as Blob` + URL.createObjectURL 触发下载；不要为绕过拦截器另建 axios 实例（会丢 token 注入）
 - Confidence: high
+
+## 2026-12-08 — 外部应用启动
+- Observation: 应用用户可以只有应用权限，系统菜单树有独立权限。
+- Action: 复用侧栏现有菜单项，按应用权限展示。独立启动路由处理会话创建与登录回跳。
+- Confidence: high
+
+## 2026-12-08 — 同域应用嵌入
+- Observation: 应用会话过期时，iframe 可能导航到应用启动路由。
+- Action: 在顶层完成换票，避免在 iframe 内再次创建应用页面。
+- Confidence: high
+
+## 2026-12-09 — 财富工作台导航
+- Observation: 同源独立工作台需要整页导航，iframe 内的会话恢复需要保留父页与当前 Tab。
+- Action: 侧栏复用 Lumina 菜单组件。登录完成后按允许的工作台路径回跳，iframe 由父页续签。
+- Confidence: high

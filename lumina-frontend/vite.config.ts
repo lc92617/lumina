@@ -18,6 +18,9 @@ export default defineConfig({
       // 全部走 Gateway（完整链路验证）
       // Node http-proxy 与 Reactor Netty 默认有 "Data after Connection: close" 兼容问题，
       // 通过强制 keep-alive 请求头 + keep-alive agent 解决
+      '/wealth-advisor/api': { target: 'http://localhost:8080' },
+      '/wealth-advisor': { target: 'http://localhost:5173' },
+      '/wealth-pilot': { target: 'http://localhost:8080', changeOrigin: true },
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,

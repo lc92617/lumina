@@ -52,6 +52,7 @@ export default {
     deleteConfirm: '确认删除该项吗？此操作不可撤销。'
   },
   menu: {
+    wealthAdvisor: '财富工作台',
     dashboard: '仪表盘',
     agent: 'Agent 管理',
     agentList: 'Agent 列表',
@@ -139,6 +140,8 @@ export default {
     subtitle: '智能代理管理平台',
     username: '用户名',
     password: '密码',
+    tenantIdPlaceholder: '租户 ID（可选）',
+    invalidTenantId: '请输入有效的租户 ID',
     usernamePlaceholder: '请输入用户名',
     passwordPlaceholder: '请输入密码',
     submit: '登录',

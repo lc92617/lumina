@@ -4,13 +4,29 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { basicRoutes, agentRoutes, systemRoutes, knowledgeRoutes, monitorRoutes, workflowRoutes, promptRoutes, skillRoutes, shareRoutes, costRoutes, budgetRoutes, evaluationRoutes, knowledgeBaseRoutes, notificationRoutes, abTestRoutes, memoryRoutes } from './modules'
+import { WEALTH_ADVISOR_PATH } from '@/utils/app-redirect'
 import { setupRouterGuards } from './guards'
 
 const routes = [
   {
     path: '/',
     component: () => import('@/layouts/DefaultLayout.vue'),
-    children: [...agentRoutes, ...systemRoutes, ...knowledgeRoutes, ...monitorRoutes, ...workflowRoutes, ...promptRoutes, ...skillRoutes, ...shareRoutes, ...costRoutes, ...budgetRoutes, ...evaluationRoutes, ...knowledgeBaseRoutes, ...notificationRoutes, ...abTestRoutes, ...memoryRoutes]
+    children: [...agentRoutes, ...systemRoutes, ...knowledgeRoutes, ...monitorRoutes, ...workflowRoutes, ...promptRoutes, ...skillRoutes, ...shareRoutes, ...costRoutes, ...budgetRoutes, ...evaluationRoutes, ...knowledgeBaseRoutes, ...notificationRoutes, ...abTestRoutes, ...memoryRoutes,
+      {
+        path: '/apps/wealth-advisor',
+        name: 'WealthAdvisor',
+        redirect: () => {
+          window.location.assign(WEALTH_ADVISOR_PATH)
+          return '/'
+        }
+      },
+      {
+        path: '/apps/wealth-pilot',
+        name: 'WealthPilot',
+        component: () => import('@/views/apps/wealth-pilot.vue'),
+        meta: { title: 'Wealth Pilot', requiresAuth: true }
+      }
+    ]
   },
   ...basicRoutes,
   {

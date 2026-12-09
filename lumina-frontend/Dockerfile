@@ -19,7 +19,8 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 
 # 构建生产版本
-RUN pnpm build
+ARG VITE_SAME_ORIGIN_API=false
+RUN if [ "$VITE_SAME_ORIGIN_API" = "true" ]; then VITE_API_BASE_URL= pnpm build; else pnpm build; fi
 
 # 阶段2：使用 Nginx 提供静态文件服务
 FROM nginx:alpine

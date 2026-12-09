@@ -20,11 +20,14 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useUserStore } from '@/stores'
+import { LOGIN_RETURN_KEY, WEALTH_ADVISOR_PATH, loginDestination } from '@/utils/app-redirect'
 import { Loading } from '@element-plus/icons-vue'
 import { setToken } from '@/utils'
 
 defineOptions({ name: 'OAuth2Callback' })
 
+const userStore = useUserStore()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
@@ -34,9 +37,14 @@ const errorMessage = ref('')
 
 onMounted(() => {
   const token = String(route.query.token || '')
+  const destination = loginDestination(sessionStorage.getItem(LOGIN_RETURN_KEY))
+  sessionStorage.removeItem(LOGIN_RETURN_KEY)
   if (token) {
     setToken(token)
-    router.replace('/')
+    userStore.token = token
+    void userStore.getUserInfoAction().catch(() => {})
+    if (destination.startsWith(WEALTH_ADVISOR_PATH)) window.location.replace(destination)
+    else void router.replace(destination)
   } else {
     loading.value = false
     errorMessage.value = String(route.query.error || t('login.oauth2.noToken'))

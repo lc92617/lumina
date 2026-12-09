@@ -21,8 +21,8 @@ export const useUserStore = defineStore('user', () => {
   /**
    * 登录
    */
-  const login = async (username: string, password: string) => {
-    const res = await loginApi({ username, password })
+  const login = async (username: string, password: string, tenantId?: number) => {
+    const res = await loginApi(tenantId === undefined ? { username, password } : { username, password, tenantId })
     token.value = res.data.token
     setToken(res.data.token)
     // 后端 LoginVO 是扁平结构（roles/permissions 在顶层），直接作为 userInfo
@@ -54,14 +54,18 @@ export const useUserStore = defineStore('user', () => {
   /**
    * 登出
    */
+  const clearSession = () => {
+    token.value = ''
+    removeToken()
+    userInfo.value = null
+    menus.value = []
+  }
+
   const logout = async () => {
     try {
       await logoutApi()
     } finally {
-      token.value = ''
-      removeToken()
-      userInfo.value = null
-      menus.value = []
+      clearSession()
     }
   }
 
@@ -73,7 +77,8 @@ export const useUserStore = defineStore('user', () => {
     login,
     loadMenus,
     getUserInfoAction,
-    logout
+    logout,
+    clearSession
   }
 }, {
   persist: {

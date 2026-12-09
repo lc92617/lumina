@@ -2,12 +2,18 @@ package io.lumina.base.service.impl;
 
 import io.lumina.base.api.dto.LoginDTO;
 import io.lumina.base.api.vo.LoginVO;
+import io.lumina.base.infrastructure.entity.PermissionDO;
 import io.lumina.base.infrastructure.entity.RoleDO;
+import io.lumina.base.infrastructure.entity.TenantDO;
 import io.lumina.base.infrastructure.entity.UserDO;
 import io.lumina.base.infrastructure.mapper.PermissionMapper;
 import io.lumina.base.infrastructure.mapper.RoleMapper;
+import io.lumina.base.infrastructure.mapper.TenantMapper;
 import io.lumina.base.infrastructure.mapper.UserMapper;
 import io.lumina.base.service.OnlineUserService;
+import io.lumina.common.core.BaseContext;
+import io.lumina.common.core.ErrorCode;
+import io.lumina.common.core.LoginUser;
 import io.lumina.common.exception.BusinessException;
 import io.lumina.common.util.JwtUtil;
 import io.lumina.common.util.PasswordUtil;
@@ -43,6 +49,9 @@ class AuthServiceImplTest {
 
     @Mock
     private UserMapper userMapper;
+
+    @Mock
+    private TenantMapper tenantMapper;
 
     @Mock
     private RoleMapper roleMapper;
@@ -170,5 +179,44 @@ class AuthServiceImplTest {
 
         LoginVO vo = authService.login(dto);
         assertThat(vo.getTenantId()).isEqualTo(0L);
+    }
+
+    @Test
+    void wealthPilotRenewalLoadsCurrentGrantsInTokenTenant() {
+        var login = new LoginUser();
+        login.setUserId(8L);
+        login.setTenantId(5L);
+        login.setExpireTime(2_000_000_000_000L);
+        when(jwtUtil.validateToken("valid")).thenReturn(true);
+        when(jwtUtil.parseTokenToLoginUser("valid")).thenReturn(login);
+
+        var user = new UserDO();
+        user.setUserId(8L);
+        user.setTenantId(5L);
+        user.setUsername("advisor");
+        user.setStatus(1);
+        when(userMapper.selectByUserId(8L)).thenReturn(user);
+        var tenant = new TenantDO();
+        tenant.setStatus(1);
+        when(tenantMapper.selectById(5L)).thenReturn(tenant);
+
+        var role = new RoleDO();
+        role.setRoleId(3L);
+        role.setTenantId(5L);
+        role.setStatus(1);
+        when(roleMapper.selectRolesByUserId(8L)).thenAnswer(invocation -> {
+            assertThat(BaseContext.getTenantId()).isEqualTo(5L);
+            return List.of(role);
+        });
+        when(roleMapper.selectPermissionIdsByRoleIds(List.of(3L))).thenReturn(List.of(1L), List.of());
+
+        var access = new PermissionDO();
+        access.setPermissionCode("wealth:app:wealth-pilot");
+        access.setStatus(1);
+        when(permissionMapper.selectPermissionsByIds(List.of(1L))).thenReturn(List.of(access));
+        assertThat(authService.getWealthPilotGrant("valid").permissions()).containsExactly("wealth:app:wealth-pilot");
+        assertThatThrownBy(() -> authService.getWealthPilotGrant("valid"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
     }
 }

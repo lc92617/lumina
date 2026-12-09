@@ -146,6 +146,7 @@ export interface UserInfo {
 }
 
 export interface LoginDTO {
+  tenantId?: number
   username: string
   password: string
 }
