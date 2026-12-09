@@ -178,9 +178,7 @@ public class AuthServiceImpl implements AuthService {
         return loginVO;
     }
 
-    /**
-     * 在应用建立短会话时查询当前有效授权，避免用旧 JWT 权限持续续签。
-     */
+    /** 使用现行角色授权计算工作台访问权限。 */
     @Override
     public WealthAppGrant getWealthAppGrant(String token) {
         if (!jwtUtil.validateToken(token) || redisCacheManager.isTokenBlacklisted(token)) {
@@ -225,18 +223,7 @@ public class AuthServiceImpl implements AuthService {
             BaseContext.setCurrent(previous);
         }
         return new WealthAppGrant(user.getTenantId(), user.getUserId(), user.getUsername(),
-                login.getExpireTime(), permissions, administrator);
-    }
-
-    @Override
-    public WealthPilotGrant getWealthPilotGrant(String token) {
-        String permission = "wealth:app:wealth-pilot";
-        WealthAppGrant grant = getWealthAppGrant(token);
-        if (!grant.permissions().contains(permission)) {
-            throw new BusinessException(ErrorCode.FORBIDDEN);
-        }
-        return new WealthPilotGrant(grant.tenantId(), grant.userId(), grant.username(),
-                grant.expiration(), List.of(permission));
+                permissions, administrator);
     }
 
     @Override

@@ -182,7 +182,7 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void wealthPilotRenewalLoadsCurrentGrantsInTokenTenant() {
+    void workspaceLoadsCurrentGrantsInTokenTenant() {
         var login = new LoginUser();
         login.setUserId(8L);
         login.setTenantId(5L);
@@ -214,9 +214,7 @@ class AuthServiceImplTest {
         access.setPermissionCode("wealth:app:wealth-pilot");
         access.setStatus(1);
         when(permissionMapper.selectPermissionsByIds(List.of(1L))).thenReturn(List.of(access));
-        assertThat(authService.getWealthPilotGrant("valid").permissions()).containsExactly("wealth:app:wealth-pilot");
-        assertThatThrownBy(() -> authService.getWealthPilotGrant("valid"))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+        assertThat(authService.getWealthAppGrant("valid").permissions()).containsExactly("wealth:app:wealth-pilot");
+        assertThat(authService.getWealthAppGrant("valid").permissions()).isEmpty();
     }
 }

@@ -37,12 +37,6 @@ public interface AuthService {
     void logout(String token);
     WealthAppGrant getWealthAppGrant(String token);
 
-    WealthPilotGrant getWealthPilotGrant(String token);
-
-    record WealthAppGrant(Long tenantId, Long userId, String username, long expiration,
-                          List<String> permissions, boolean administrator) {
-    }
-
-    record WealthPilotGrant(Long tenantId, Long userId, String username, long expiration, List<String> permissions) {
+    record WealthAppGrant(Long tenantId, Long userId, String username, List<String> permissions, boolean administrator) {
     }
 }

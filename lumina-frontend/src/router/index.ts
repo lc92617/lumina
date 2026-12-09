@@ -4,7 +4,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { basicRoutes, agentRoutes, systemRoutes, knowledgeRoutes, monitorRoutes, workflowRoutes, promptRoutes, skillRoutes, shareRoutes, costRoutes, budgetRoutes, evaluationRoutes, knowledgeBaseRoutes, notificationRoutes, abTestRoutes, memoryRoutes } from './modules'
-import { WEALTH_ADVISOR_PATH } from '@/utils/app-redirect'
+import { WEALTH_ADVISOR_PATH, wealthPilotDestination } from '@/utils/app-redirect'
 import { setupRouterGuards } from './guards'
 
 const routes = [
@@ -23,8 +23,10 @@ const routes = [
       {
         path: '/apps/wealth-pilot',
         name: 'WealthPilot',
-        component: () => import('@/views/apps/wealth-pilot.vue'),
-        meta: { title: 'Wealth Pilot', requiresAuth: true }
+        redirect: (to) => {
+          window.location.assign(wealthPilotDestination(to.query.next))
+          return '/'
+        }
       }
     ]
   },

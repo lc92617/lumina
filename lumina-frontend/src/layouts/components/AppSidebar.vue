@@ -42,7 +42,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore, useUserStore } from '@/stores'
-import { WEALTH_ADVISOR_PATH, WEALTH_PILOT_LAUNCH } from '@/utils/app-redirect'
+import { WEALTH_ADVISOR_PATH } from '@/utils/app-redirect'
 import { useI18n } from 'vue-i18n'
 import { localizeTitle as translateTitle } from '@/utils'
 
@@ -124,7 +124,7 @@ watch(() => userStore.token, async (token, _previous, onCleanup) => {
       workspaceAccess.value = false
     }
   } catch {
-    // The standalone Wealth Pilot entry still works when the workspace is disabled.
+    // Hide the workspace entry if its permission endpoint is unavailable.
   }
 }, { immediate: true })
 
@@ -138,10 +138,6 @@ const menuList = computed<MenuVO[]>(() => {
   const menus = [dashboard, ...(userStore.menus as MenuVO[] || [])]
   if (workspaceAccess.value === true) {
     menus.push({ name: 'WealthAdvisor', path: '/apps/wealth-advisor', title: t('menu.wealthAdvisor'), icon: 'TrendCharts' })
-  } else if (workspaceAccess.value === undefined
-      && userStore.userInfo?.permissions?.includes('wealth:app:wealth-pilot')
-      && !menus.some(menu => menu.path === WEALTH_PILOT_LAUNCH)) {
-    menus.push({ name: 'WealthPilot', path: WEALTH_PILOT_LAUNCH, title: 'Wealth Pilot', icon: 'TrendCharts' })
   }
   return menus
 })

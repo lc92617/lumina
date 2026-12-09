@@ -20,7 +20,7 @@ export default defineConfig({
       // 通过强制 keep-alive 请求头 + keep-alive agent 解决
       '/wealth-advisor/api': { target: 'http://localhost:8080' },
       '/wealth-advisor': { target: 'http://localhost:5173' },
-      '/wealth-pilot': { target: 'http://localhost:8080', changeOrigin: true },
+
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,

@@ -105,15 +105,6 @@ public class AuthController {
                 .body(R.success(authService.getWealthAppGrant(authorization.substring(7))));
     }
 
-    @GetMapping("/apps/wealth-pilot/grant")
-    public ResponseEntity<R<AuthService.WealthPilotGrant>> getWealthPilotGrant(@RequestHeader("Authorization") String authorization) {
-        if (!authorization.startsWith("Bearer ")) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED);
-        }
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(R.success(authService.getWealthPilotGrant(authorization.substring(7))));
-    }
-
     /**
      * 用户登出
      */
