@@ -1,0 +1,43 @@
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: lumina-gateway/Dockerfile
+    environment:
+      WEALTH_ADVISOR_ENABLED: "true"
+      WEALTH_ADVISOR_PROXY_KEY: ${WEALTH_ADVISOR_PROXY_KEY:?Set the Gateway-to-Wealth Advisor secret}
+
+  frontend:
+    build:
+      args:
+        VITE_SAME_ORIGIN_API: "true"
+
+  wealth-advisor-frontend:
+    build: ./ai-wealth-advisor-agent/frontend
+    restart: unless-stopped
+    networks: [lumina-network]
+
+  wealth-advisor-backend:
+    build: ./ai-wealth-advisor-agent
+    restart: unless-stopped
+    env_file: ${WEALTH_ADVISOR_ENV_FILE:-./ai-wealth-advisor-agent/.env}
+    environment:
+      WEALTH_ADVISOR_PROXY_KEY: ${WEALTH_ADVISOR_PROXY_KEY:?Set the Gateway-to-Wealth Advisor secret}
+      WEALTH_ADVISOR_ORIGIN: ${WEALTH_ADVISOR_ORIGIN:?Set the public Lumina origin}
+    volumes:
+      - ./ai-wealth-advisor-agent/data:/app/data
+      - ./ai-wealth-advisor-agent/logs:/app/logs
+    networks: [lumina-network]
+
+  wealth-advisor-agent-server:
+    build: ./ai-wealth-advisor-agent/agent-server
+    restart: unless-stopped
+    env_file: ${WEALTH_ADVISOR_ENV_FILE:-./ai-wealth-advisor-agent/.env}
+    environment:
+      BACKEND_URL: http://wealth-advisor-backend:8002
+      WEALTH_ADVISOR_PROXY_KEY: ${WEALTH_ADVISOR_PROXY_KEY:?Set the Gateway-to-Wealth Advisor secret}
+      WEALTH_ADVISOR_GATEWAY_URL: http://gateway:8080
+    depends_on:
+      wealth-advisor-backend:
+        condition: service_healthy
+    networks: [lumina-network]

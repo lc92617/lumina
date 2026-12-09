@@ -1,0 +1,29 @@
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: lumina-gateway/Dockerfile
+    environment:
+      WEALTH_PILOT_ENABLED: "true"
+      WEALTH_PILOT_TENANT_ID: ${WEALTH_PILOT_TENANT_ID:?Set the Lumina tenant ID}
+      WEALTH_PILOT_PROXY_KEY: ${WEALTH_PILOT_PROXY_KEY:?Set the Gateway-to-Wealth Pilot secret}
+
+  frontend:
+    build:
+      args:
+        VITE_SAME_ORIGIN_API: "true"
+
+  wealth-pilot:
+    build:
+      context: ./wealth-pilot
+      args:
+        PYTHON_IMAGE: ${WEALTH_PILOT_PYTHON_IMAGE:-python:3.11-slim}
+        WCI_APP_PORT: 9528
+    env_file: ${WEALTH_PILOT_ENV_FILE:-./wealth-pilot/app.env}
+    environment:
+      DATABASE_URL: ${WEALTH_PILOT_DATABASE_URL:?Set the Wealth Pilot database URL}
+      WEALTH_PILOT_TENANT_ID: ${WEALTH_PILOT_TENANT_ID:?Set the Lumina tenant ID}
+      WEALTH_PILOT_PROXY_KEY: ${WEALTH_PILOT_PROXY_KEY:?Set the Gateway-to-Wealth Pilot secret}
+    entrypoint: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "9528"]
+    networks:
+      - lumina-network
