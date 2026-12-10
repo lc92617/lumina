@@ -102,3 +102,8 @@
 - Observation: 同源 iframe 保留原版 Jinja2 页面结构和响应式 CSS。页面导航和原生表单依赖浏览器自动发送应用会话。
 - Action: 父页通过现有 Bearer 请求建立限定路径的 iframe 会话。原版模板、样式和脚本由独立服务在同一个代理前缀下提供。
 - Confidence: high
+
+## 2026-12-10 — 个股报告入口
+- Observation: 同一份 Jinja2 报告可以从持仓列表或独立选股页进入。仅输入数字时，同一代码可能匹配多个市场。
+- Action: 两个入口复用同源 iframe 和会话。选股页通过现有搜索 API 解析名称或短代码，遇到多条匹配时展示市场后缀供用户选择。
+- Confidence: high
