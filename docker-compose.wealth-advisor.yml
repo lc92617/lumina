@@ -5,6 +5,7 @@ services:
       dockerfile: lumina-gateway/Dockerfile
     environment:
       WEALTH_ADVISOR_ENABLED: "true"
+      WEALTH_ADVISOR_ORIGIN: ${WEALTH_ADVISOR_ORIGIN:?Set the public Lumina origin}
       WEALTH_ADVISOR_PROXY_KEY: ${WEALTH_ADVISOR_PROXY_KEY:?Set the Gateway-to-Wealth Advisor secret}
 
   frontend:

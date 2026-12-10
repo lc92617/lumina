@@ -16,12 +16,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseCookie;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +36,10 @@ public class WealthAdvisorRouteConfig {
     private static final String PERMISSION_PREFIX = "wealth:app:";
     private static final String PILOT_TAB = "wealth-pilot";
     private static final String PILOT_API_PATH = "/" + PILOT_TAB;
+    private static final String PILOT_UI_PATH = PILOT_API_PATH + "/ui";
+    private static final String PILOT_SESSION_PATH = PILOT_API_PATH + "/session";
+    private static final String PILOT_SESSION_COOKIE = "wealth_pilot_session";
+    private static final String PILOT_UI_HEADER = "X-Wealth-Pilot-Ui";
     private static final Set<String> CHAT_TABS = Set.of("fund-qa", "wealth-kb", "research", "wealth-advisor");
     private static final Set<String> TABS = Set.of(
             "agent", "fund-qa", "wealth-kb", "research", "wealth-advisor", "fear-greed", PILOT_TAB);
@@ -43,6 +49,7 @@ public class WealthAdvisorRouteConfig {
                                     @Value("${WEALTH_ADVISOR_API_URI:http://wealth-advisor-backend:8002}") URI apiUri,
                                     @Value("${WEALTH_ADVISOR_AGENT_URI:http://wealth-advisor-agent-server:8003}") URI agentUri,
                                     @Value("${WEALTH_ADVISOR_PROXY_KEY:}") String proxyKey,
+                                    @Value("${WEALTH_ADVISOR_ORIGIN:}") String publicOrigin,
                                     @Value("${WEALTH_PILOT_ENABLED:false}") boolean pilotEnabled,
                                     @Value("${WEALTH_PILOT_URI:http://wealth-pilot:9528}") URI pilotUri,
                                     @Value("${WEALTH_PILOT_PROXY_KEY:}") String pilotProxyKey,
@@ -62,18 +69,36 @@ public class WealthAdvisorRouteConfig {
                 return reject(exchange, HttpStatus.NOT_FOUND);
             }
 
+            boolean pilotPage = path.startsWith(PILOT_UI_PATH + "/");
+            boolean pilotSession = path.equals(PILOT_SESSION_PATH);
+            String fetchSite = request.getHeaders().getFirst("Sec-Fetch-Site");
+            boolean readOnly = HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method);
+            if (pilotPage && ("cross-site".equals(fetchSite) || "same-site".equals(fetchSite)
+                    || (!readOnly && !"same-origin".equals(fetchSite)))) {
+                return reject(exchange, HttpStatus.FORBIDDEN);
+            }
             String authorizationHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-            if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            String token = authorizationHeader != null && authorizationHeader.startsWith("Bearer ")
+                    ? authorizationHeader.substring(7) : null;
+            if (token == null && pilotPage) {
+                var cookie = request.getCookies().getFirst(PILOT_SESSION_COOKIE);
+                token = cookie == null ? null : cookie.getValue();
+            }
+            if (token == null || token.isBlank()) {
                 return reject(exchange, HttpStatus.UNAUTHORIZED);
             }
-
-            return grants.load(authorizationHeader.substring(7)).flatMap(grant -> {
+            String accessToken = token;
+            return grants.load(accessToken).flatMap(grant -> {
                 List<String> tabs = allowedTabs(grant, pilotEnabled, pilotTenantId);
                 if (!rule.permits(tabs, grant.administrator())) {
                     return reject(exchange, HttpStatus.FORBIDDEN);
                 }
                 if (path.equals("/access")) {
                     return writeAccess(exchange, json, grant, tabs);
+                }
+
+                if (pilotSession) {
+                    return writePilotSession(exchange, accessToken, publicOrigin.startsWith("https://"));
                 }
 
                 boolean pilotRequest = path.startsWith(PILOT_API_PATH + "/");
@@ -90,6 +115,10 @@ public class WealthAdvisorRouteConfig {
                     headers.remove("X-Username");
                     headers.remove("X-Wealth-Proxy-Key");
                     headers.remove("X-Wealth-Username");
+                    headers.remove(PILOT_UI_HEADER);
+                    if (pilotPage) {
+                        headers.set(PILOT_UI_HEADER, "true");
+                    }
                     if (pilotRequest) {
                         headers.remove("X-Wealth-Advisor-Proxy-Key");
                         headers.set("X-Wealth-Proxy-Key", pilotProxyKey);
@@ -113,6 +142,10 @@ public class WealthAdvisorRouteConfig {
 
         var routes = builder.routes();
         if (pilotEnabled) {
+            routes.route("wealth-pilot-ui", route -> route.order(-12)
+                    .path(API_PREFIX + PILOT_UI_PATH + "/**")
+                    .filters(filters -> filters.filter(authorization).stripPrefix(4))
+                    .metadata(Map.of("response-timeout", -1)).uri(pilotUri));
             routes.route("wealth-pilot-api", route -> route.order(-11).path(API_PREFIX + PILOT_API_PATH + "/**")
                     .filters(filters -> filters.filter(authorization).stripPrefix(3))
                     .metadata(Map.of("response-timeout", -1)).uri(pilotUri));
@@ -136,6 +169,19 @@ public class WealthAdvisorRouteConfig {
     }
 
     static Rule ruleFor(HttpMethod method, String path) {
+        if (HttpMethod.POST.equals(method) && path.equals(PILOT_SESSION_PATH)) {
+            return new Rule(Set.of(PILOT_TAB), false);
+        }
+        if (path.startsWith(PILOT_UI_PATH + "/")) {
+            String uiPath = path.substring(PILOT_UI_PATH.length());
+            if ((HttpMethod.GET.equals(method) && (uiPath.matches("/(?:chat/?)?")
+                    || uiPath.matches("/static/(?:css|images|js|vendor)/[A-Za-z0-9_.-]+")))
+                    || (HttpMethod.HEAD.equals(method)
+                    && uiPath.matches("/static/(?:css|images|js|vendor)/[A-Za-z0-9_.-]+"))) {
+                return new Rule(Set.of(PILOT_TAB), false);
+            }
+            return pilotRule(method, uiPath.replaceFirst("/$", ""));
+        }
         if (path.startsWith(PILOT_API_PATH + "/")) {
             return pilotRule(method, path.substring(PILOT_API_PATH.length()));
         }
@@ -189,13 +235,31 @@ public class WealthAdvisorRouteConfig {
                     + "|diagnosis/api/(?:search-stock|performance/[A-Za-z0-9.]+|report-ai/[a-z-]+/[A-Za-z0-9.]+)"
                     + "|chat/api/history|profile|fund|feedback|strategy|admin/usage)");
             case "POST" -> path.matches("/(?:api/usage/event|portfolio/(?:add|(?:delete|edit)/[0-9]+|diagnosis(?:/quick)?"
-                    + "|shadow/(?:activate|deactivate|update_grid|update_symbol)/[0-9]+)"
+                    + "|shadow/(?:activate|deactivate|update_grid|update_symbol)/[0-9]+|customer-profile)"
                     + "|diagnosis/api/(?:calc-(?:tech|fund|risk|report)/[A-Za-z0-9.]+|complete-llm/[A-Za-z0-9.]+|report-ai/[a-z-]+/[A-Za-z0-9.]+)"
                     + "|chat/api/(?:send_stream|clear)|profile/(?:update_pref|generate)|fund/(?:mock_trades|mock_million_portfolio|clear_portfolio)"
                     + "|feedback/(?:submit|summarize)|strategy/(?:update|sync))");
             default -> false;
         };
         return registered ? new Rule(Set.of(PILOT_TAB), false) : null;
+    }
+
+    private Mono<Void> writePilotSession(ServerWebExchange exchange, String accessToken, boolean publicHttps) {
+        var request = exchange.getRequest();
+        boolean secure = publicHttps || "https".equalsIgnoreCase(request.getURI().getScheme())
+                || "https".equalsIgnoreCase(request.getHeaders().getFirst("X-Forwarded-Proto"));
+        var cookie = ResponseCookie.from(PILOT_SESSION_COOKIE, accessToken)
+                .path(API_PREFIX + PILOT_UI_PATH + "/")
+                .httpOnly(true)
+                .maxAge(Duration.ofMinutes(10))
+                .secure(secure)
+                .sameSite("Strict")
+                .build();
+        var response = exchange.getResponse();
+        response.addCookie(cookie);
+        response.setStatusCode(HttpStatus.NO_CONTENT);
+        response.getHeaders().setCacheControl("no-store");
+        return response.setComplete();
     }
 
     private Mono<Void> writeAccess(ServerWebExchange exchange, ObjectMapper json, Grant grant, List<String> tabs) {

@@ -126,6 +126,13 @@ class WealthAdvisorRouteConfigTest {
                         {"code":200,"data":{"tenantId":5,"userId":5147483649,"username":"投顾","permissions":["%s"]}}
                         """.formatted(code)));
             }
+            if ("/".equals(request.uri()) || "/static/css/report-redesign.css".equals(request.uri())) {
+                boolean accepted = pilotKey.equals(request.requestHeaders().get("X-Wealth-Proxy-Key"))
+                        && "true".equals(request.requestHeaders().get("X-Wealth-Pilot-Ui"))
+                        && !request.requestHeaders().contains(HttpHeaders.COOKIE)
+                        && !request.requestHeaders().contains(HttpHeaders.AUTHORIZATION);
+                return response.status(accepted ? 200 : 500).send();
+            }
             boolean accepted = "/chat/api/send_stream".equals(request.uri())
                     && pilotKey.equals(request.requestHeaders().get("X-Wealth-Proxy-Key"))
                     && "5147483649".equals(request.requestHeaders().get("X-User-Id"))
@@ -168,7 +175,33 @@ class WealthAdvisorRouteConfigTest {
                     .assertNext(second -> assertThat(second).contains("second"))
                     .expectComplete()
                     .verify(Duration.ofSeconds(5));
+            String ui = "/wealth-advisor/api/wealth-pilot/ui/";
+            String cookieName = "wealth_pilot_session";
+            assertThat(browser.get().uri(ui).exchangeToMono(result -> Mono.just(result.statusCode().value()))
+                    .block(Duration.ofSeconds(5))).isEqualTo(401);
+            var session = browser.post().uri("/wealth-advisor/api/wealth-pilot/session")
+                    .headers(headers -> headers.setBearerAuth("same-token"))
+                    .exchangeToMono(result -> {
+                        assertThat(result.statusCode().value()).isEqualTo(204);
+                        return Mono.just(result.cookies().getFirst(cookieName));
+                    }).block(Duration.ofSeconds(5));
+            assertThat(session).isNotNull();
+            assertThat(session.getPath()).isEqualTo(ui);
+            assertThat(session.isHttpOnly()).isTrue();
+            assertThat(session.getSameSite()).isEqualTo("Strict");
+            for (String resource : List.of(ui, ui + "static/css/report-redesign.css")) {
+                assertThat(browser.get().uri(resource).cookie(cookieName, session.getValue())
+                        .exchangeToMono(result -> Mono.just(result.statusCode().value()))
+                        .block(Duration.ofSeconds(5))).isEqualTo(200);
+            }
+            assertThat(browser.post().uri(ui + "portfolio/add").cookie(cookieName, session.getValue())
+                    .header("Sec-Fetch-Site", "same-site")
+                    .exchangeToMono(result -> Mono.just(result.statusCode().value()))
+                    .block(Duration.ofSeconds(5))).isEqualTo(403);
             granted.set(false);
+            assertThat(browser.get().uri(ui).cookie(cookieName, session.getValue())
+                    .exchangeToMono(result -> Mono.just(result.statusCode().value()))
+                    .block(Duration.ofSeconds(5))).isEqualTo(403);
             assertThat(browser.post().uri(path).headers(headers -> headers.setBearerAuth("same-token"))
                     .exchangeToMono(result -> Mono.just(result.statusCode().value()))
                     .block(Duration.ofSeconds(5))).isEqualTo(403);
