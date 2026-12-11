@@ -135,6 +135,18 @@ export default {
     unauthorized: 'Unauthorized',
     notification: 'Notifications'
   },
+  moduleSelection: {
+    title: 'Choose a module',
+    loading: 'Loading available modules',
+    empty: 'Your account has no available modules. Contact your administrator for access.',
+    loadFailed: 'Could not load modules. Try again.',
+    retry: 'Try again',
+    signOut: 'Sign out',
+    lumina: 'Lumina',
+    luminaDescription: 'Manage agents, workflows, and platform resources',
+    wealthAdvisor: 'Wealth Advisor',
+    wealthAdvisorDescription: 'Access advisory, knowledge, and investment research tools'
+  },
   login: {
     title: 'Lumina AI Agent Platform',
     subtitle: 'Intelligent Agent Management Platform',
@@ -997,6 +1009,7 @@ export default {
       inUse: 'Role is in use and cannot be deleted'
     },
     permission: {
+      module: 'Module',
       title: 'Permission Management',
       permissionCode: 'Permission Code',
       permissionCodePlaceholder: 'Please enter permission code',

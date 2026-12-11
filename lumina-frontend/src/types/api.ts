@@ -240,7 +240,11 @@ export interface QueryRoleDTO {
 /**
  * 权限相关类型
  */
+export type PermissionModuleCode = 'lumina' | 'ai-wealth-advisor-agent'
+
 export interface PermissionVO {
+  moduleCode: PermissionModuleCode
+  path?: string
   permissionId: number
   permissionName: string
   permissionCode: string
@@ -259,16 +263,16 @@ export interface PermissionVO {
 export interface CreatePermissionDTO {
   permissionName: string
   permissionCode: string
-  resourcePath: string
-  description?: string
-  parentId?: number
+  moduleCode: PermissionModuleCode
+  permissionType: number
+  path?: string
+  parentId: number
 }
 
 export interface UpdatePermissionDTO {
   permissionName?: string
-  resourcePath?: string
-  description?: string
-  parentId?: number
+  moduleCode?: PermissionModuleCode
+  path?: string
 }
 
 export interface QueryPermissionDTO {

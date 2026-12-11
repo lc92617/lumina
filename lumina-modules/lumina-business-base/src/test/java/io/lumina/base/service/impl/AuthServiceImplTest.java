@@ -208,13 +208,20 @@ class AuthServiceImplTest {
             assertThat(BaseContext.getTenantId()).isEqualTo(5L);
             return List.of(role);
         });
-        when(roleMapper.selectPermissionIdsByRoleIds(List.of(3L))).thenReturn(List.of(1L), List.of());
+        when(roleMapper.selectPermissionIdsByRoleIds(List.of(3L))).thenReturn(List.of(1L), List.of(1L), List.of(), List.of());
 
         var access = new PermissionDO();
         access.setPermissionCode("wealth:app:wealth-pilot");
+        access.setModuleCode("ai-wealth-advisor-agent");
         access.setStatus(1);
-        when(permissionMapper.selectPermissionsByIds(List.of(1L))).thenReturn(List.of(access));
+        var disabledPermission = new PermissionDO();
+        disabledPermission.setModuleCode("lumina");
+        disabledPermission.setStatus(0);
+        when(permissionMapper.selectPermissionsByIds(List.of(1L))).thenReturn(List.of(access, disabledPermission));
+
         assertThat(authService.getWealthAppGrant("valid").permissions()).containsExactly("wealth:app:wealth-pilot");
+        assertThat(authService.listAccessibleModules("valid")).containsExactly("ai-wealth-advisor-agent");
         assertThat(authService.getWealthAppGrant("valid").permissions()).isEmpty();
+        assertThat(authService.listAccessibleModules("valid")).isEmpty();
     }
 }

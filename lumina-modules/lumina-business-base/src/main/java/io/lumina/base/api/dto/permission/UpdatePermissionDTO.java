@@ -1,6 +1,7 @@
 package io.lumina.base.api.dto.permission;
 
 import io.lumina.common.core.BaseDTO;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -25,6 +26,12 @@ public class UpdatePermissionDTO extends BaseDTO {
      */
     @Size(max = 100, message = "权限名称长度不能超过100")
     private String permissionName;
+
+    /**
+     * 所属模块编码
+     */
+    @Pattern(regexp = "lumina|ai-wealth-advisor-agent", message = "所属模块编码不正确")
+    private String moduleCode;
 
     /**
      * 路由路径（菜单类型专用）

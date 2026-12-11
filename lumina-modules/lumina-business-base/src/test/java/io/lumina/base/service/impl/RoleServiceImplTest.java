@@ -1,24 +1,35 @@
 package io.lumina.base.service.impl;
 
+import io.lumina.base.api.dto.role.AssignPermissionDTO;
 import io.lumina.base.api.dto.role.CreateRoleDTO;
 import io.lumina.base.api.dto.role.UpdateRoleDTO;
+import io.lumina.base.infrastructure.entity.PermissionDO;
 import io.lumina.base.infrastructure.entity.RoleDO;
 import io.lumina.base.infrastructure.mapper.PermissionMapper;
 import io.lumina.base.infrastructure.mapper.RoleMapper;
 import io.lumina.base.infrastructure.mapper.RolePermissionMapper;
 import io.lumina.base.infrastructure.mapper.UserRoleMapper;
 import io.lumina.common.core.BaseContext;
+import io.lumina.common.core.ErrorCode;
 import io.lumina.common.exception.BusinessException;
+import io.lumina.framework.cache.RedisCacheManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -46,6 +57,9 @@ class RoleServiceImplTest {
 
     @Mock
     private PermissionMapper permissionMapper;
+
+    @Mock
+    private RedisCacheManager redisCacheManager;
 
     @AfterEach
     void tearDown() {
@@ -132,6 +146,65 @@ class RoleServiceImplTest {
 
         assertThatThrownBy(() -> roleService.deleteRole(1L))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void assignPermissionsToCustomSystemRoleSucceeds() {
+        BaseContext.setTenantId(0L);
+        AssignPermissionDTO dto = new AssignPermissionDTO();
+        dto.setRoleId(10L);
+        dto.setPermissionIds(List.of(25L));
+
+        RoleDO role = new RoleDO();
+        role.setTenantId(0L);
+        role.setRoleCode("WEALTH_RESEARCH");
+        when(roleMapper.selectById(10L)).thenReturn(role);
+        when(permissionMapper.selectBatchIds(List.of(25L))).thenReturn(List.of(new PermissionDO()));
+
+        assertThat(roleService.assignPermissions(dto)).isTrue();
+        verify(rolePermissionMapper).delete(any());
+        verify(rolePermissionMapper).insertBatch(argThat(
+                permissions -> permissions.size() == 1
+                        && Long.valueOf(10L).equals(permissions.get(0).getRoleId())
+                        && Long.valueOf(25L).equals(permissions.get(0).getPermissionId())));
+        verify(redisCacheManager).evictAllPermissionSnapshots();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SUPER_ADMIN", "SYSTEM_ADMIN"})
+    void assignPermissionsToBuiltInSystemAdministratorThrows(String roleCode) {
+        BaseContext.setTenantId(0L);
+        AssignPermissionDTO dto = new AssignPermissionDTO();
+        dto.setRoleId(10L);
+        dto.setPermissionIds(List.of(25L));
+
+        RoleDO role = new RoleDO();
+        role.setTenantId(0L);
+        role.setRoleCode(roleCode);
+        when(roleMapper.selectById(10L)).thenReturn(role);
+
+        assertThatThrownBy(() -> roleService.assignPermissions(dto))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.SYSTEM_ROLE_PROTECTED));
+        verifyNoInteractions(rolePermissionMapper, redisCacheManager);
+    }
+
+    @Test
+    void assignPermissionsAcrossTenantsThrows() {
+        BaseContext.setTenantId(1L);
+        AssignPermissionDTO dto = new AssignPermissionDTO();
+        dto.setRoleId(10L);
+        dto.setPermissionIds(List.of(25L));
+
+        RoleDO role = new RoleDO();
+        role.setTenantId(0L);
+        role.setRoleCode("WEALTH_RESEARCH");
+        when(roleMapper.selectById(10L)).thenReturn(role);
+
+        assertThatThrownBy(() -> roleService.assignPermissions(dto))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+        verifyNoInteractions(rolePermissionMapper, redisCacheManager);
     }
 
     @Test

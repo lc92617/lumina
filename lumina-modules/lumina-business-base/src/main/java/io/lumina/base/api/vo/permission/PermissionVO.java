@@ -35,6 +35,11 @@ public class PermissionVO {
     private String permissionName;
 
     /**
+     * 所属模块编码
+     */
+    private String moduleCode;
+
+    /**
      * 权限类型（1-菜单，2-按钮，3-接口）
      */
     private Integer permissionType;

@@ -43,6 +43,12 @@ public class PermissionDO implements Serializable {
     private String permissionName;
 
     /**
+     * 所属模块编码
+     */
+    @TableField(value = "module_code", updateStrategy = FieldStrategy.NOT_NULL)
+    private String moduleCode;
+
+    /**
      * 权限类型（1-菜单，2-按钮，3-接口）
      */
     @TableField("permission_type")

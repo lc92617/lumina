@@ -4,7 +4,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { basicRoutes, agentRoutes, systemRoutes, knowledgeRoutes, monitorRoutes, workflowRoutes, promptRoutes, skillRoutes, shareRoutes, costRoutes, budgetRoutes, evaluationRoutes, knowledgeBaseRoutes, notificationRoutes, abTestRoutes, memoryRoutes } from './modules'
-import { WEALTH_ADVISOR_PATH, wealthPilotDestination } from '@/utils/app-redirect'
+import { MODULE_SELECTION_PATH, WEALTH_ADVISOR_PATH, wealthPilotDestination } from '@/utils/app-redirect'
 import { setupRouterGuards } from './guards'
 
 const routes = [
@@ -31,6 +31,12 @@ const routes = [
     ]
   },
   ...basicRoutes,
+  {
+    path: MODULE_SELECTION_PATH,
+    name: 'ModuleSelection',
+    component: () => import('@/views/login/module-selection.vue'),
+    meta: { title: '选择模块', requiresAuth: true }
+  },
   {
     path: '/:pathMatch(.*)*',
     redirect: '/404'

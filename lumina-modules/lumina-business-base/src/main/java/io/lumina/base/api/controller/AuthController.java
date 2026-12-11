@@ -24,6 +24,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
+import java.util.List;
 
 /**
  * 认证 Controller
@@ -94,6 +95,16 @@ public class AuthController {
             log.error("Token 解析失败", e);
             return R.fail(401, "Token 无效或已过期");
         }
+    }
+
+    @GetMapping("/modules")
+    @Operation(summary = "查询当前用户可访问的模块")
+    public ResponseEntity<R<List<String>>> listAccessibleModules(@RequestHeader("Authorization") String authorization) {
+        if (!authorization.startsWith("Bearer ")) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(R.success(authService.listAccessibleModules(authorization.substring(7))));
     }
 
     @GetMapping("/apps/wealth-advisor/grant")

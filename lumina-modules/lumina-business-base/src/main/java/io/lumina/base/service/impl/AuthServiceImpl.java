@@ -43,6 +43,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
+    private static final String LUMINA_MODULE = "lumina";
+    private static final String WEALTH_ADVISOR_MODULE = "ai-wealth-advisor-agent";
+
     private final UserMapper userMapper;
 
     private final TenantMapper tenantMapper;
@@ -181,6 +184,31 @@ public class AuthServiceImpl implements AuthService {
     /** 使用现行角色授权计算工作台访问权限。 */
     @Override
     public WealthAppGrant getWealthAppGrant(String token) {
+        ModuleGrants grants = loadModuleGrants(token);
+        List<String> permissions = grants.permissions().stream()
+                .map(PermissionDO::getPermissionCode)
+                .filter(code -> code != null && code.startsWith("wealth:app:") && !"wealth:app:access".equals(code))
+                .distinct()
+                .toList();
+        UserDO user = grants.user();
+        return new WealthAppGrant(user.getTenantId(), user.getUserId(), user.getUsername(),
+                permissions, grants.administrator());
+    }
+
+    @Override
+    public List<String> listAccessibleModules(String token) {
+        ModuleGrants grants = loadModuleGrants(token);
+        if (grants.administrator()) {
+            return List.of(LUMINA_MODULE, WEALTH_ADVISOR_MODULE);
+        }
+        return grants.permissions().stream()
+                .map(PermissionDO::getModuleCode)
+                .filter(code -> LUMINA_MODULE.equals(code) || WEALTH_ADVISOR_MODULE.equals(code))
+                .distinct()
+                .toList();
+    }
+
+    private ModuleGrants loadModuleGrants(String token) {
         if (!jwtUtil.validateToken(token) || redisCacheManager.isTokenBlacklisted(token)) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
@@ -202,28 +230,25 @@ public class AuthServiceImpl implements AuthService {
         }
         LoginContext previous = BaseContext.current();
         BaseContext.setCurrent(new LoginContext(user.getTenantId(), user.getUserId(), user.getUsername(), null, null));
-        List<String> permissions;
-        boolean administrator;
         try {
             List<RoleDO> roles = roleMapper.selectRolesByUserId(user.getUserId()).stream()
                     .filter(role -> Objects.equals(role.getTenantId(), user.getTenantId()) && Integer.valueOf(1).equals(role.getStatus()))
                     .toList();
-            administrator = user.getTenantId() == 0L && roles.stream()
+            boolean administrator = user.getTenantId() == 0L && roles.stream()
                     .anyMatch(role -> "SUPER_ADMIN".equals(role.getRoleCode()));
             List<Long> roleIds = roles.stream().map(RoleDO::getRoleId).toList();
             List<Long> permissionIds = roleIds.isEmpty() ? List.of() : roleMapper.selectPermissionIdsByRoleIds(roleIds);
-            permissions = permissionIds.isEmpty() ? List.of() : permissionMapper.selectPermissionsByIds(permissionIds)
+            List<PermissionDO> permissions = permissionIds.isEmpty() ? List.of() : permissionMapper.selectPermissionsByIds(permissionIds)
                     .stream()
                     .filter(permission -> Integer.valueOf(1).equals(permission.getStatus()))
-                    .map(PermissionDO::getPermissionCode)
-                    .filter(code -> code != null && code.startsWith("wealth:app:") && !"wealth:app:access".equals(code))
-                    .distinct()
                     .toList();
+            return new ModuleGrants(user, permissions, administrator);
         } finally {
             BaseContext.setCurrent(previous);
         }
-        return new WealthAppGrant(user.getTenantId(), user.getUserId(), user.getUsername(),
-                permissions, administrator);
+    }
+
+    private record ModuleGrants(UserDO user, List<PermissionDO> permissions, boolean administrator) {
     }
 
     @Override

@@ -121,7 +121,7 @@ import { User, Lock, Sunny, Moon } from '@element-plus/icons-vue'
 import { ElMessage, type FormInstance } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import request from '@/api/request'
-import { LOGIN_RETURN_KEY, WEALTH_ADVISOR_PATH, loginDestination } from '@/utils/app-redirect'
+import { LOGIN_RETURN_KEY, MODULE_SELECTION_PATH, loginDestination } from '@/utils/app-redirect'
 import type { R } from '@/types/api'
 import { useUserStore, useAppStore } from '@/stores'
 
@@ -174,9 +174,10 @@ async function handleLogin() {
     }
     await userStore.login(formData.username, formData.password, tenantId)
     ElMessage.success(t('login.success'))
-    const destination = loginDestination(route.query.redirect)
-    if (destination.startsWith(WEALTH_ADVISOR_PATH)) window.location.replace(destination)
-    else await router.push(destination)
+    await router.replace({
+      path: MODULE_SELECTION_PATH,
+      query: { redirect: loginDestination(route.query.redirect) }
+    })
   } catch (err: any) {
     ElMessage.error(err?.message || t('login.error'))
   } finally {

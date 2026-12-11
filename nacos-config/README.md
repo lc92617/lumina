@@ -46,6 +46,10 @@
    - 内容: 复制本目录下对应文件的内容
 4. 启动服务（自动从 Nacos 拉取配置）
 
+## 财富工作台路由
+
+发布 `lumina-gateway.yaml` 中的 `lumina.wealth-advisor.routes` 配置。升级时先部署已接管接口级权限的财富工作台 Python 后端、Node Agent 和 Wealth Pilot，再部署新版 Gateway。调整这些路由后，重启 Gateway 使其重新加载配置。设置 `WEALTH_ADVISOR_ENABLED=true` 启用财富工作台，设置 `WEALTH_PILOT_ENABLED=true` 启用 Wealth Pilot 路由。代理密钥通过部署环境变量提供。
+
 ## 环境变量
 
 配置中使用 `${}` 占位符，可通过环境变量覆盖：

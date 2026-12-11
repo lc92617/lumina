@@ -172,6 +172,35 @@ spring:
 
 # Lumina 配置
 lumina:
+  wealth-advisor:
+    # 由 WealthAdvisorRouteConfig 加载，使用财富工作台专用的授权与会话过滤器。
+    routes:
+      - id: wealth-pilot-ui
+        order: -12
+        paths: [/wealth-advisor/api/wealth-pilot/ui/**]
+        uri: ${WEALTH_PILOT_URI:http://wealth-pilot:9528}
+        strip-prefix: 4
+        response-timeout: -1
+        requires-pilot: true
+      - id: wealth-pilot-api
+        order: -11
+        paths: [/wealth-advisor/api/wealth-pilot/**]
+        uri: ${WEALTH_PILOT_URI:http://wealth-pilot:9528}
+        strip-prefix: 3
+        response-timeout: -1
+        requires-pilot: true
+      - id: wealth-advisor-agent
+        order: -10
+        paths: [/wealth-advisor/api/agent/**]
+        uri: ${WEALTH_ADVISOR_AGENT_URI:http://wealth-advisor-agent-server:8003}
+        strip-prefix: 1
+        response-timeout: -1
+      - id: wealth-advisor-api
+        order: -9
+        paths: [/wealth-advisor/api, /wealth-advisor/api/**]
+        uri: ${WEALTH_ADVISOR_API_URI:http://wealth-advisor-backend:8002}
+        strip-prefix: 1
+        response-timeout: -1
   jwt:
     secret-key: ${LUMINA_JWT_SECRET:dev-only-secret-please-change-for-production-use-at-least-32-chars}
     expiration: 604800000

@@ -144,6 +144,12 @@ Easing: `cubic-bezier(0.4, 0, 0.2, 1)` for all transitions.
 - Primary: `background: var(--lumina-primary)` 纯色，hover 变 `--lumina-primary-dark`
 - **去渐变、去微光伪元素、去 glow shadow、去 translateY**
 
+### 登录后模块选择
+
+- 模块卡片使用原生按钮，整张卡片支持键盘聚焦和激活。图标、标题和简短说明帮助用户识别入口。
+- 多个模块用双列表现，窄屏切换为单列。只有一个可用模块时直接进入。
+- 权限加载期间展示状态，查询失败时提供重试，无可用模块时提供退出登录入口。
+
 ## Implemented Components (Phase 2 ✅)
 
 | Component | Purpose | Usage |

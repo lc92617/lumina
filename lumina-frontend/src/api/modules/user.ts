@@ -3,7 +3,7 @@
  */
 import request from '../request'
 import type { R } from '@/types/api'
-import type { UserInfo, LoginDTO, LoginVO } from '@/types/api'
+import type { UserInfo, LoginDTO, LoginVO, PermissionModuleCode } from '@/types/api'
 
 /**
  * 用户登录
@@ -13,6 +13,10 @@ import type { UserInfo, LoginDTO, LoginVO } from '@/types/api'
  */
 export function login(data: LoginDTO) {
   return request.post<R<LoginVO>>('/api/v1/base/auth/login', data)
+}
+
+export function listAccessibleModules(signal: AbortSignal) {
+  return request.get<R<PermissionModuleCode[]>>('/api/v1/base/auth/modules', { signal })
 }
 
 /**

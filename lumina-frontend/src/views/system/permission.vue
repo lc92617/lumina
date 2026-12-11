@@ -1,7 +1,7 @@
 <template>
   <div class="system-permission-page">
     <page-header :title="t('system.permission.title')">
-      <el-button type="primary" v-permission="'permission:create'" @click="handleCreate">
+      <el-button type="primary" v-permission="'system:permission:create'" @click="handleCreate">
         <el-icon><Plus /></el-icon>
         {{ t('common.create') }}
       </el-button>
@@ -36,18 +36,20 @@
         <el-table-column prop="permissionId" label="ID" width="80" />
         <el-table-column prop="permissionName" :label="t('system.permission.permissionName')" width="200" />
         <el-table-column prop="permissionCode" :label="t('system.permission.permissionCode')" width="200" />
-        <el-table-column prop="resourcePath" :label="t('system.permission.resourcePath')" show-overflow-tooltip />
-        <el-table-column prop="description" :label="t('common.description')" show-overflow-tooltip />
+        <el-table-column prop="moduleCode" :label="t('system.permission.module')" width="200" show-overflow-tooltip>
+          <template #default="{ row }">{{ moduleLabels[row.moduleCode as PermissionModuleCode] }}</template>
+        </el-table-column>
+        <el-table-column prop="path" :label="t('system.permission.resourcePath')" show-overflow-tooltip />
         <el-table-column prop="createTime" :label="t('common.createTime')" width="180" />
         <el-table-column :label="t('common.actions')" width="280" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" v-permission="'permission:create'" @click="handleCreateChild(row)">
+            <el-button link type="primary" v-permission="'system:permission:create'" @click="handleCreateChild(row)">
               {{ t('system.permission.addChild') }}
             </el-button>
-            <el-button link type="primary" v-permission="'permission:update'" @click="handleEdit(row)">
+            <el-button link type="primary" v-permission="'system:permission:update'" @click="handleEdit(row)">
               {{ t('common.edit') }}
             </el-button>
-            <el-button link type="danger" v-permission="'permission:delete'" @click="handleDelete(row)">
+            <el-button link type="danger" v-permission="'system:permission:delete'" @click="handleDelete(row)">
               {{ t('common.delete') }}
             </el-button>
           </template>
@@ -73,8 +75,20 @@
             :disabled="isEdit"
           />
         </el-form-item>
-        <el-form-item :label="t('system.permission.resourcePath')" prop="resourcePath">
-          <el-input v-model="formData.resourcePath" :placeholder="t('system.permission.resourcePathPlaceholder')" />
+        <el-form-item :label="t('system.permission.module')" prop="moduleCode">
+          <el-select v-model="formData.moduleCode">
+            <el-option v-for="(label, code) in moduleLabels" :key="code" :label="label" :value="code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="!isEdit" :label="t('system.permission.permissionType')" prop="permissionType">
+          <el-select v-model="formData.permissionType">
+            <el-option :label="t('system.permission.menu')" :value="1" />
+            <el-option :label="t('system.permission.button')" :value="2" />
+            <el-option :label="t('system.permission.api')" :value="3" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="t('system.permission.resourcePath')" prop="path">
+          <el-input v-model="formData.path" :placeholder="t('system.permission.resourcePathPlaceholder')" />
         </el-form-item>
         <el-form-item :label="t('system.permission.parent')" prop="parentId">
           <el-tree-select
@@ -85,14 +99,6 @@
             clearable
             check-strictly
             :render-after-expand="false"
-          />
-        </el-form-item>
-        <el-form-item :label="t('common.description')" prop="description">
-          <el-input
-            v-model="formData.description"
-            type="textarea"
-            :rows="3"
-            :placeholder="t('system.permission.descriptionPlaceholder')"
           />
         </el-form-item>
       </el-form>
@@ -117,10 +123,15 @@ import {
   updatePermission,
   deletePermission
 } from '@/api/modules/system-permission'
-import type { PermissionVO, CreatePermissionDTO, UpdatePermissionDTO, QueryPermissionDTO } from '@/types/api'
+import type { PermissionVO, PermissionModuleCode, CreatePermissionDTO, QueryPermissionDTO } from '@/types/api'
 import PageHeader from '@/components/common/PageHeader.vue'
 
 const { t } = useI18n()
+
+const moduleLabels: Record<PermissionModuleCode, string> = {
+  lumina: 'Lumina',
+  'ai-wealth-advisor-agent': 'ai-wealth-advisor-agent'
+}
 
 const queryForm = reactive<QueryPermissionDTO>({
   permissionName: '',
@@ -139,13 +150,15 @@ const dialogTitle = ref('')
 const isEdit = ref(false)
 const editingPermissionId = ref<number | null>(null)
 const formRef = ref<FormInstance>()
-const formData = reactive<CreatePermissionDTO & { description?: string }>({
+const initialForm: Omit<CreatePermissionDTO, 'parentId'> & { parentId?: number } = {
   permissionName: '',
   permissionCode: '',
-  resourcePath: '',
-  parentId: undefined,
-  description: ''
-})
+  moduleCode: 'lumina',
+  permissionType: 3,
+  path: '',
+  parentId: undefined
+}
+const formData = reactive({ ...initialForm })
 
 const formRules: FormRules = {
   permissionName: [
@@ -154,9 +167,6 @@ const formRules: FormRules = {
   permissionCode: [
     { required: true, message: t('system.permission.permissionCodeRequired'), trigger: 'blur' },
     { pattern: /^[a-zA-Z0-9:_-]+$/, message: t('system.permission.permissionCodeInvalid'), trigger: 'blur' }
-  ],
-  resourcePath: [
-    { required: true, message: t('system.permission.resourcePathRequired'), trigger: 'blur' }
   ]
 }
 
@@ -242,6 +252,7 @@ const handleCreateChild = (row: PermissionVO) => {
   dialogTitle.value = t('system.permission.createChild')
   isEdit.value = false
   formData.parentId = row.permissionId
+  formData.moduleCode = row.moduleCode
   dialogVisible.value = true
 }
 
@@ -252,9 +263,9 @@ const handleEdit = (row: PermissionVO) => {
   editingPermissionId.value = row.permissionId
   formData.permissionName = row.permissionName
   formData.permissionCode = row.permissionCode
-  formData.resourcePath = row.resourcePath
+  formData.moduleCode = row.moduleCode
+  formData.path = row.path ?? ''
   formData.parentId = row.parentId
-  formData.description = row.description || ''
   dialogVisible.value = true
 }
 
@@ -266,16 +277,18 @@ const handleSubmit = async () => {
       submitting.value = true
       try {
         if (isEdit.value && editingPermissionId.value) {
-          const updateData: UpdatePermissionDTO = {
+          await updatePermission(editingPermissionId.value, {
             permissionName: formData.permissionName,
-            resourcePath: formData.resourcePath,
-            description: formData.description,
-            parentId: formData.parentId
-          }
-          await updatePermission(editingPermissionId.value, updateData)
+            moduleCode: formData.moduleCode,
+            path: formData.path || undefined
+          })
           ElMessage.success(t('common.updateSuccess'))
         } else {
-          await createPermission(formData as CreatePermissionDTO)
+          await createPermission({
+            ...formData,
+            parentId: formData.parentId ?? 0,
+            path: formData.path || undefined
+          })
           ElMessage.success(t('common.createSuccess'))
         }
         dialogVisible.value = false
@@ -293,13 +306,7 @@ const handleSubmit = async () => {
 const handleDialogClose = () => {
   formRef.value?.resetFields()
   editingPermissionId.value = null
-  Object.assign(formData, {
-    permissionName: '',
-    permissionCode: '',
-    resourcePath: '',
-    parentId: undefined,
-    description: ''
-  })
+  Object.assign(formData, initialForm)
 }
 
 // 删除权限

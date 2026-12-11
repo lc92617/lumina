@@ -22,6 +22,7 @@ describe('Wealth workspace login return', () => {
   it('preserves the authorized application path and shared report date', () => {
     const target = '/wealth-advisor/?tab=fear-greed&date=2026-12-09'
     expect(loginDestination(target)).toBe(target)
+    expect(loginDestination('/apps/wealth-advisor')).toBe('/wealth-advisor/')
     expect(loginDestination('//outside.example/wealth-advisor/')).toBe('/')
     expect(loginDestination('/wealth-advisor/%2e%2e/system/user')).toBe('/')
   })

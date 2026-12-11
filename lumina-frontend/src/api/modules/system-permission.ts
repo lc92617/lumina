@@ -35,14 +35,14 @@ export function getPermissionById(id: number) {
  * 创建权限
  */
 export function createPermission(data: CreatePermissionDTO) {
-  return request.post<R<PermissionVO>>('/api/v1/base/permissions', data)
+  return request.post<R<number>>('/api/v1/base/permissions', data)
 }
 
 /**
  * 更新权限
  */
 export function updatePermission(id: number, data: UpdatePermissionDTO) {
-  return request.put<R<PermissionVO>>(`/api/v1/base/permissions/${id}`, data)
+  return request.put<R<boolean>>(`/api/v1/base/permissions/${id}`, data)
 }
 
 /**

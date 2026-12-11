@@ -42,6 +42,7 @@ public class PermissionServiceImpl implements PermissionService {
         }
 
         PermissionDO permissionDO = new PermissionDO();
+        permissionDO.setModuleCode(dto.getModuleCode());
         permissionDO.setPermissionCode(dto.getPermissionCode());
         permissionDO.setPermissionName(dto.getPermissionName());
         permissionDO.setParentId(dto.getParentId() != null ? dto.getParentId() : 0L);
@@ -67,6 +68,7 @@ public class PermissionServiceImpl implements PermissionService {
             throw new BusinessException(ErrorCode.PERMISSION_NOT_FOUND);
         }
 
+        permissionDO.setModuleCode(dto.getModuleCode());
         if (dto.getPermissionName() != null) {
             permissionDO.setPermissionName(dto.getPermissionName());
         }

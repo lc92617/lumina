@@ -265,9 +265,11 @@ public class RoleServiceImpl implements RoleService {
             throw new BusinessException(ErrorCode.FORBIDDEN, "无权限操作此角色");
         }
 
-        // 3. 不能修改系统角色
-        if (roleDO.getTenantId() == 0) {
-            throw new BusinessException(ErrorCode.SYSTEM_ROLE_PROTECTED, "不能修改系统角色的权限");
+        // 3. 保护系统租户的内置管理员角色
+        String roleCode = roleDO.getRoleCode();
+        if (roleDO.getTenantId() == 0L
+                && ("SUPER_ADMIN".equals(roleCode) || "SYSTEM_ADMIN".equals(roleCode))) {
+            throw new BusinessException(ErrorCode.SYSTEM_ROLE_PROTECTED, "不能修改内置管理员角色的权限");
         }
 
         // 4. 删除旧权限

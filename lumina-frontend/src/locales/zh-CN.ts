@@ -135,6 +135,18 @@ export default {
     unauthorized: '未授权',
     notification: '通知中心'
   },
+  moduleSelection: {
+    title: '选择要进入的模块',
+    loading: '正在加载可访问的模块',
+    empty: '当前账号没有可访问的模块，请联系管理员分配权限。',
+    loadFailed: '无法加载模块，请重试。',
+    retry: '重试',
+    signOut: '退出登录',
+    lumina: 'Lumina',
+    luminaDescription: '管理智能体、工作流与平台资源',
+    wealthAdvisor: '财富工作台',
+    wealthAdvisorDescription: '使用投顾助手、财富智库与投研工具'
+  },
   login: {
     title: 'Lumina AI Agent 平台',
     subtitle: '智能代理管理平台',
@@ -997,6 +1009,7 @@ export default {
       inUse: '角色正在使用中，无法删除'
     },
     permission: {
+      module: '所属模块',
       title: '权限管理',
       permissionCode: '权限编码',
       permissionCodePlaceholder: '请输入权限编码',

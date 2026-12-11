@@ -1,10 +1,12 @@
 package io.lumina.base.service.impl;
 
 import io.lumina.base.api.dto.permission.CreatePermissionDTO;
+import io.lumina.base.api.dto.permission.UpdatePermissionDTO;
 import io.lumina.base.api.vo.permission.PermissionVO;
 import io.lumina.base.infrastructure.entity.PermissionDO;
 import io.lumina.base.infrastructure.mapper.PermissionMapper;
 import io.lumina.common.exception.BusinessException;
+import io.lumina.framework.cache.RedisCacheManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -36,16 +38,22 @@ class PermissionServiceImplTest {
     @Mock
     private PermissionMapper permissionMapper;
 
+    @Mock
+    private RedisCacheManager redisCacheManager;
+
     @Test
     void createPermissionSuccess() {
         CreatePermissionDTO dto = new CreatePermissionDTO();
         dto.setPermissionCode("system:user:create");
         dto.setPermissionName("创建用户");
         dto.setPermissionType(3);
+        dto.setModuleCode("ai-wealth-advisor-agent");
 
         when(permissionMapper.selectByCode("system:user:create")).thenReturn(Collections.emptyList());
         when(permissionMapper.insert(any(PermissionDO.class))).thenAnswer(inv -> {
-            ((PermissionDO) inv.getArgument(0)).setPermissionId(100L);
+            PermissionDO permission = inv.getArgument(0);
+            assertThat(permission.getModuleCode()).isEqualTo("ai-wealth-advisor-agent");
+            permission.setPermissionId(100L);
             return 1;
         });
 
@@ -66,9 +74,29 @@ class PermissionServiceImplTest {
     }
 
     @Test
+    void updatePermissionPersistsModuleCode() {
+        PermissionDO permission = new PermissionDO();
+        permission.setPermissionId(1L);
+        permission.setModuleCode("lumina");
+
+        UpdatePermissionDTO dto = new UpdatePermissionDTO();
+        dto.setPermissionId(1L);
+        dto.setModuleCode("ai-wealth-advisor-agent");
+
+        when(permissionMapper.selectById(1L)).thenReturn(permission);
+        when(permissionMapper.updateById(permission)).thenAnswer(inv -> {
+            PermissionDO updated = inv.getArgument(0);
+            assertThat(updated.getModuleCode()).isEqualTo("ai-wealth-advisor-agent");
+            return 1;
+        });
+
+        assertThat(permissionService.updatePermission(dto)).isTrue();
+        assertThat(permissionService.getPermissionById(1L).getModuleCode()).isEqualTo("ai-wealth-advisor-agent");
+    }
+
+    @Test
     void updatePermissionNotFoundThrows() {
-        io.lumina.base.api.dto.permission.UpdatePermissionDTO dto =
-                new io.lumina.base.api.dto.permission.UpdatePermissionDTO();
+        UpdatePermissionDTO dto = new UpdatePermissionDTO();
         dto.setPermissionId(99L);
 
         when(permissionMapper.selectById(99L)).thenReturn(null);
@@ -106,6 +134,7 @@ class PermissionServiceImplTest {
         child.setParentId(1L);
         child.setPermissionCode("system:user");
         child.setPermissionName("用户管理");
+        child.setModuleCode("lumina");
 
         PermissionDO grandchild = new PermissionDO();
         grandchild.setPermissionId(3L);
@@ -124,6 +153,7 @@ class PermissionServiceImplTest {
         List<PermissionVO> children = tree.get(0).getChildren();
         assertThat(children).hasSize(1);
         assertThat(children.get(0).getPermissionCode()).isEqualTo("system:user");
+        assertThat(children.get(0).getModuleCode()).isEqualTo("lumina");
 
         List<PermissionVO> grandchildren = children.get(0).getChildren();
         assertThat(grandchildren).hasSize(1);

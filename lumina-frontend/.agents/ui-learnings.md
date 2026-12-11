@@ -107,3 +107,18 @@
 - Observation: 同一份 Jinja2 报告可以从持仓列表或独立选股页进入。仅输入数字时，同一代码可能匹配多个市场。
 - Action: 两个入口复用同源 iframe 和会话。选股页通过现有搜索 API 解析名称或短代码，遇到多条匹配时展示市场后缀供用户选择。
 - Confidence: high
+
+## 2026-12-11 — Wealth Pilot 嵌入页品牌栏
+- Observation: 持仓首页和个股报告分别渲染品牌栏，嵌入路由已通过 `request.state.pilot_ui` 标识。
+- Action: 在 Jinja 模板中省略嵌入页品牌栏和持仓首页的导航行，在 React Tab 中移除 iframe 上方的功能入口栏。保留报告目录和搜索。
+- Confidence: high
+
+## 2026-12-11 — 权限模块编辑
+- Observation: 外部应用的权限可没有路由路径，旧表单会阻止保存。
+- Action: 模块下拉框绑定稳定编码。编辑现有权限时允许路径缺省，并使用与后端一致的操作权限码。
+- Confidence: high
+
+## 2026-12-11 — 登录后模块选择
+- Observation: 账号密码和 OAuth2 的用户信息加载时序不同，财富工作台还根据部署与角色权限开放 Tab。
+- Action: 登录完成后共用模块页，等待实时模块归属和工作台入口检查完成后再自动跳转。用原生按钮实现整张卡片的键盘操作。
+- Confidence: high

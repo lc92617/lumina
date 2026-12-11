@@ -37,6 +37,8 @@ public interface AuthService {
     void logout(String token);
     WealthAppGrant getWealthAppGrant(String token);
 
+    List<String> listAccessibleModules(String token);
+
     record WealthAppGrant(Long tenantId, Long userId, String username, List<String> permissions, boolean administrator) {
     }
 }

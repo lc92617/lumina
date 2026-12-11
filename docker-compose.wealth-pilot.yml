@@ -5,7 +5,6 @@ services:
       dockerfile: lumina-gateway/Dockerfile
     environment:
       WEALTH_PILOT_ENABLED: "true"
-      WEALTH_PILOT_TENANT_ID: ${WEALTH_PILOT_TENANT_ID:?Set the Lumina tenant ID}
       WEALTH_PILOT_PROXY_KEY: ${WEALTH_PILOT_PROXY_KEY:?Set the Gateway-to-Wealth Pilot secret}
 
   frontend:

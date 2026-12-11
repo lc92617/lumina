@@ -58,6 +58,8 @@ service.interceptors.response.use(
     }
   },
   (error: AxiosError) => {
+    if (axios.isCancel(error)) return Promise.reject(error)
+
     // HTTP 错误处理
     if (error.response) {
       const status = error.response.status
