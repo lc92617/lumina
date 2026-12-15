@@ -1,0 +1,73 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.egg
+
+# Node
+node_modules/
+.pnpm-store/
+dist/
+.vite/
+*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment（本项目使用 app.env，与 py-api 命名一致）
+app.env
+app.env.local
+app.env.*.local
+!app.env.example
+
+# Database
+*.db
+*.sqlite3
+
+# Logs
+*.log
+logs/
+
+# Config (sensitive)
+ngrok.yml
+*.pem
+*.key
+
+# Test
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Deployment
+deploy/secrets/
+
+# Server backups and runtime authentication state
+*.bak
+*.bak.*
+app.bak.*/
+deploy-backups/
+vsignals/.agents/skills/vsignals/state/
+
+# VSignals browser-capture outputs (may contain session JWTs or credentials)
+vsignals/additional_responses.json
+vsignals/industry_responses.json
+vsignals/industry_responses_all.json
+vsignals/vsignals_api_requests.md
+vsignals/vsignals_api_summary.json
+vsignals/vsignals_api_summary.md
+vsignals/vsignals_additional_api_report.md
+vsignals/vsignals_full_api_report.md

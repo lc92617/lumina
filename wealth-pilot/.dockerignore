@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.venv
+venv/
+*.egg-info/
+dist/
+build/
+*.db
+*.log
+.git/
+.gitignore
+*.md
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 排除环境变量文件（含真实凭据，部署时通过环境变量或挂载传入）
+app.env
+app.env.example

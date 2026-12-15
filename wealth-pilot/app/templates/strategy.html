@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>行业配置策略</title>
+    <style>
+        :root {
+            --bg: #0f121d; /* 专业金融深蓝背景 */
+            --card: #1a1f2e; /* 卡片色 */
+            --border: #262d3d; /* 边框线 */
+            --text: #eef3ff;
+            --sub: #95a0b5; /* 次要文字色 */
+            --up: #e25656; /* 上涨红(A股) */
+            --down: #0aa36c; /* 下跌绿(A股) */
+            --accent: #2f63ff; /* 品牌蓝 */
+            --gold: #f2a130; /* 亮点金 */
+            --orange: #f2a130;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+            background: var(--bg); color: var(--text); min-height:100vh;
+            padding-bottom: 70px;
+        }
+        .header { 
+            padding:18px 16px; background:linear-gradient(135deg, #1a2a3a 0%, #0f1923 100%);
+            border-bottom:1px solid var(--border);
+        }
+        .header h1 { font-size:1.4em; color:var(--accent); }
+        .header .sub { font-size:0.8em; color:var(--sub); margin-top:4px; line-height:1.4;}
+        
+        .container { padding: 16px; }
+        
+        .config-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+            padding: 16px; margin-bottom: 16px;
+        }
+        
+        .view-section h3 { font-size:1.1em; color:var(--gold); margin-bottom:12px; border-bottom:1px solid rgba(255,213,79,0.2); padding-bottom:6px;}
+        .view-item { margin-bottom:16px; }
+        .view-item .label { font-size:0.8em; color:var(--sub); margin-bottom:4px; }
+        .view-item .content { font-size:0.95em; line-height:1.6; background:rgba(255,255,255,0.03); padding:10px; border-radius:8px; white-space: pre-wrap; }
+        
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 0.85em; color: var(--sub); margin-bottom: 6px; font-weight: 600; }
+        .form-control {
+            width: 100%; background: #0f1923; border: 1px solid var(--border);
+            border-radius: 8px; padding: 10px; color: var(--text); font-size: 0.9em;
+            font-family: inherit; resize: vertical;
+        }
+        .form-control:focus { outline: none; border-color: var(--accent); }
+        
+        textarea.form-control { min-height: 80px; }
+        
+        .btn {
+            display: block; width: 100%; padding: 12px; border-radius: 8px;
+            border: none; background: var(--accent); color: #000;
+            font-size: 1em; font-weight: 600; cursor: pointer; text-align: center;
+        }
+        .btn-outline {
+            background: transparent; border: 1px solid var(--accent); color: var(--accent);
+        }
+        
+        .success-msg {
+            background: rgba(0, 184, 148, 0.1); border: 1px solid rgba(0, 184, 148, 0.3);
+            color: var(--up); padding: 10px; border-radius: 8px; font-size: 0.85em;
+            margin-bottom: 16px; text-align: center; display: none;
+        }
+
+        .tab-bar {
+            position:fixed; bottom:0; left:0; right:0; background:var(--card);
+            border-top:1px solid var(--border); display:flex; z-index:100;
+        }
+        .tab-item {
+            flex:1; text-align:center; padding:10px 0; color:var(--sub);
+            text-decoration:none; font-size:0.75em;
+        }
+        .tab-item.active { color: var(--accent); }
+        .tab-item .icon { display:block; font-size:1.3em; margin-bottom:2px; }
+        
+        #editSection { display: none; margin-top: 20px; border-top: 1px dashed var(--border); padding-top: 20px; }
+        
+        /* 行业详情表格样式 */
+        .table-responsive { overflow-x: auto; margin-top: 16px; border-radius: 8px; border: 1px solid var(--border); }
+        .data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8em; min-width: 600px; }
+        .data-table th, .data-table td { padding: 10px; border-bottom: 1px solid var(--border); }
+        .data-table th { background: #121c26; color: var(--sub); font-weight: 600; white-space: nowrap; }
+        .data-table tbody tr:hover { background: rgba(79,195,247,0.05); }
+        .data-table tbody tr:last-child td { border-bottom: none; }
+        .rating-badge { padding: 3px 6px; border-radius: 4px; font-weight: 700; font-size: 0.85em; }
+        .rating-超配 { background: rgba(10,163,108,0.15); color: #0aa36c; }
+        .rating-中性偏积极 { background: rgba(47,99,255,0.15); color: #4fc3f7; }
+        .rating-标配 { background: rgba(149,160,181,0.15); color: #95a0b5; }
+        .rating-中性偏谨慎 { background: rgba(242,161,48,0.15); color: #f2a130; }
+        .rating-低配 { background: rgba(226,86,86,0.15); color: #e17055; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📈 行业配置策略</h1>
+        <div class="sub">查看当前生效的研究员观点。这些观点会作为“AI风险扫描”的参考语料，用于评判你手中个股所属行业的景气度，并给出调仓建议。</div>
+    </div>
+
+    <div class="container">
+        <div class="success-msg" id="successMsg">✅ 策略配置已更新生效</div>
+        
+        <!-- 策略查看视图 -->
+        <div class="config-card view-section">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,213,79,0.2); padding-bottom:6px;">
+                <h3 style="margin-bottom:0; border:none; padding-bottom:0;">👁️ 当前生效观点</h3>
+                <button class="btn btn-outline" style="width:auto; padding:6px 12px; font-size:0.8em;" onclick="syncStrategy()" id="syncBtn">🔄 一键同步最新配置</button>
+            </div>
+            
+            {% if strategy.main_view or strategy.drivers or strategy.summary %}
+                <div class="view-item">
+                    <div class="label">🎯 核心主线</div>
+                    <div class="content">{{ strategy.main_view }}</div>
+                </div>
+                <div class="view-item">
+                    <div class="label">⚙️ 驱动逻辑</div>
+                    <div class="content">{{ strategy.drivers }}</div>
+                </div>
+                <div class="view-item">
+                    <div class="label">📝 策略总结</div>
+                    <div class="content">{{ strategy.summary }}</div>
+                </div>
+            {% else %}
+                <div style="text-align:center; padding:20px; color:var(--sub); font-size:0.9em;">
+                    📭 当前暂无配置观点，AI 诊断将只依靠基础数据。
+                </div>
+            {% endif %}
+            
+            <button class="btn btn-outline" onclick="toggleEdit()" id="toggleBtn">✏️ 修改策略观点</button>
+        </div>
+        
+        <!-- 策略编辑表单 -->
+        <div class="config-card" id="editSection">
+            <h3 style="font-size:1.1em; margin-bottom:12px;">✏️ 更新策略库</h3>
+            <form action="{{ request.scope.get('root_path', '') }}/strategy/update" method="post">
+                <div class="form-group">
+                    <label>🎯 核心主线观点</label>
+                    <textarea class="form-control" name="main_view" placeholder="例如：&#10;主线：资源 / 医药&#10;次主线：出口链 / 精选科技">{{ strategy.main_view }}</textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>⚙️ 核心驱动逻辑</label>
+                    <textarea class="form-control" name="drivers" placeholder="每行一条驱动逻辑，例如：&#10;资源景气继续上修、估值仍低，主线地位强化。&#10;医药从估值修复转向业绩验证，胜率提升。" style="min-height: 120px;">{{ strategy.drivers }}</textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>📝 策略总结</label>
+                    <textarea class="form-control" name="summary" placeholder="例如：推荐聚焦本期胜率和交易确认更一致的方向...">{{ strategy.summary }}</textarea>
+                </div>
+                
+                <button type="submit" class="btn">💾 保存并应用</button>
+                <button type="button" class="btn btn-outline" style="margin-top:10px; border:none; color:var(--sub);" onclick="toggleEdit()">取消</button>
+            </form>
+        </div>
+        
+        <!-- 行业明细数据表 -->
+        {% if industry_details %}
+        <div class="config-card">
+            <h3 style="font-size:1.1em; color:var(--gold); margin-bottom:12px; border-bottom:1px solid rgba(255,213,79,0.2); padding-bottom:6px;">📊 申万31个行业评分明细</h3>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>行业名称</th>
+                            <th>评级</th>
+                            <th>战术标签</th>
+                            <th>景气分</th>
+                            <th>估值分</th>
+                            <th>核心观点摘要</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in industry_details %}
+                        <tr>
+                            <td style="font-weight:600; color:var(--text);">{{ d.n }}</td>
+                            <td><span class="rating-badge rating-{{ d.r }}">{{ d.r }}</span></td>
+                            <td>
+                                {% if d.qt == 'Q+' %}
+                                <span style="color:var(--up); font-weight:700;">{{ d.qt }}</span>
+                                {% elif d.qt == 'Q0' %}
+                                <span style="color:var(--accent); font-weight:700;">{{ d.qt }}</span>
+                                {% else %}
+                                <span style="color:var(--down); font-weight:700;">{{ d.qt }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ "%.2f"|format(d.pros) }}</td>
+                            <td>{{ "%.2f"|format(d.val) }}</td>
+                            <td style="color:var(--sub); line-height:1.4;">{{ d.op }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="tab-bar">
+        <a href="{{ request.scope.get('root_path', '') }}/" class="tab-item"><span class="icon">📊</span>自选股</a>
+        <a href="{{ request.scope.get('root_path', '') }}/chat" class="tab-item"><span class="icon">🤖</span>AI投顾</a>
+        <a href="{{ request.scope.get('root_path', '') }}/strategy" class="tab-item active"><span class="icon">📈</span>策略</a>
+        <a href="{{ request.scope.get('root_path', '') }}/feedback" class="tab-item"><span class="icon">💬</span>社区</a>
+        <a href="{{ request.scope.get('root_path', '') }}/profile" class="tab-item"><span class="icon">👤</span>我的</a>
+    </div>
+
+    <script>
+        function toggleEdit() {
+            const editSec = document.getElementById('editSection');
+            const btn = document.getElementById('toggleBtn');
+            if (editSec.style.display === 'block') {
+                editSec.style.display = 'none';
+                btn.style.display = 'block';
+            } else {
+                editSec.style.display = 'block';
+                btn.style.display = 'none';
+                window.scrollTo({ top: editSec.offsetTop, behavior: 'smooth' });
+            }
+        }
+
+        // 检查 URL 参数是否包含 success=1
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('success') === '1') {
+            const msg = document.getElementById('successMsg');
+            msg.style.display = 'block';
+            setTimeout(() => { msg.style.display = 'none'; }, 3000);
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        async function syncStrategy() {
+            const btn = document.getElementById('syncBtn');
+            const originalText = btn.innerText;
+            btn.innerText = '⏳ 同步并总结中...';
+            btn.disabled = true;
+            
+            try {
+                const res = await fetch('{{ request.scope.get('root_path', '') }}/strategy/sync', { method: 'POST' }).then(r => r.json());
+                if (res.ok) {
+                    window.location.href = '{{ request.scope.get('root_path', '') }}/strategy?success=1';
+                } else {
+                    alert('同步失败: ' + (res.error || '未知错误'));
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                alert('网络请求失败');
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

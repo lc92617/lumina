@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>资金明细 - StockPit</title>
+    <style>
+        :root {
+            --bg: #0f121d; /* 专业金融深蓝背景 */
+            --card: #1a1f2e; /* 卡片色 */
+            --border: #262d3d; /* 边框线 */
+            --text: #eef3ff;
+            --sub: #95a0b5; /* 次要文字色 */
+            --up: #e25656; /* 上涨红(A股) */
+            --down: #0aa36c; /* 下跌绿(A股) */
+            --accent: #2f63ff; /* 品牌蓝 */
+            --gold: #f2a130; /* 亮点金 */
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+            background: var(--bg); color: var(--text); min-height:100vh;
+        }
+        
+        /* Premium Header */
+        .header { 
+            padding:18px 16px; 
+            background: rgba(15, 18, 29, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom:1px solid rgba(255,255,255,0.08);
+            display:flex; justify-content:space-between; align-items:center;
+            position: sticky; top: 0; z-index: 10;
+        }
+        .header a { color:var(--text); text-decoration:none; font-size:1.1em; transition:color 0.3s; }
+        .header a:hover { color:var(--accent); }
+        .header h1 { font-size:1.2em; margin:0; text-shadow: 0 2px 10px rgba(47,99,255,0.3); }
+        
+        .container { padding: 20px 16px; }
+
+        /* Premium Glass Button */
+        .premium-btn {
+            display: block; width: 100%; padding: 14px; border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1); 
+            background: linear-gradient(135deg, rgba(47,99,255,0.9), rgba(138,43,226,0.9)); 
+            color: #fff; font-size: 1.05em; font-weight: 700; cursor: pointer; text-align: center;
+            margin-bottom: 24px; box-shadow: 0 8px 24px rgba(138,43,226,0.4);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .premium-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(138,43,226,0.6);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .premium-btn:disabled {
+            opacity: 0.7; transform: none; box-shadow: none; cursor: not-allowed;
+        }
+
+        .list-header {
+            font-size:0.9em; font-weight:700; color:var(--sub); margin-bottom:12px;
+            display:flex; justify-content:space-between; letter-spacing:1px; text-transform:uppercase;
+        }
+        
+        /* Glassmorphism List */
+        .tx-list {
+            border-radius:16px; 
+            background: rgba(26, 31, 46, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border:1px solid rgba(255,255,255,0.08); 
+            overflow:hidden;
+            box-shadow: 0 8px 32px 0 rgba(0,0,0,0.2);
+        }
+
+        .tx-item {
+            padding: 16px 20px; display:flex; justify-content:space-between; align-items:center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: background 0.3s ease;
+        }
+        .tx-item:hover {
+            background: rgba(255,255,255,0.03);
+        }
+        .tx-item:last-child { border-bottom: none; }
+        
+        .tx-left { display:flex; flex-direction:column; gap:6px; }
+        .tx-title { font-size:1.1em; font-weight:700; display:flex; align-items:center; gap:8px;}
+        .tx-title .type { 
+            color:var(--text); background:rgba(255,255,255,0.1); 
+            padding:2px 6px; border-radius:4px; font-size:0.8em;
+        }
+        .tx-title .symbol { color:var(--gold); }
+        .tx-time { font-size:0.8em; color:var(--sub); }
+        .tx-detail { font-size:0.8em; color:var(--sub); }
+        
+        .tx-right { text-align:right; }
+        .tx-amount { font-size:1.25em; font-weight:800; text-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+        .tx-amount.positive { color: var(--up); }
+        .tx-amount.negative { color: var(--down); }
+        
+        .empty-state { text-align:center; padding:50px 20px; color:var(--sub); }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <a href="{{ request.scope.get('root_path', '') }}/">&larr; 返回</a>
+        <h1>💸 资金明细</h1>
+        <div style="width:50px;"></div>
+    </div>
+
+    <div class="container">
+        <!-- 核心操作按钮 -->
+        <button class="premium-btn" onclick="generateMockTrades()" id="btnGenerate">🎲 一键生成演示流水 (Mock)</button>
+
+        <div class="list-header">
+            <span>历史交易明细</span>
+            <span>共 {{ transactions|length }} 笔</span>
+        </div>
+        
+        <div class="tx-list">
+            {% if transactions %}
+                {% for tx in transactions %}
+                <div class="tx-item">
+                    <div class="tx-left">
+                        <div class="tx-title">
+                            <span class="type">{{ tx.tx_type }}</span>
+                            {% if tx.symbol %}
+                            <span class="symbol">{{ tx.symbol }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="tx-time">{{ tx.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</div>
+                        {% if tx.price and tx.quantity %}
+                        <div class="tx-detail">成交价: {{ "%.2f"|format(tx.price) }} | 数量: {{ tx.quantity }}股</div>
+                        {% endif %}
+                    </div>
+                    <div class="tx-right">
+                        <div class="tx-amount {{ 'positive' if tx.amount > 0 else 'negative' }}">
+                            {{ "+" if tx.amount > 0 else "" }}{{ "%.2f"|format(tx.amount) }}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">
+                    <div style="font-size:3.5em; margin-bottom:20px; text-shadow: 0 4px 20px rgba(255,255,255,0.1);">📭</div>
+                    <p style="font-size:1.1em; font-weight:600; color:var(--text);">尚未产生交易流水</p>
+                    <p style="font-size:0.9em; margin-top:10px; line-height:1.6;">点击上方炫酷按钮<br>系统将基于你当前的持仓自动回溯生成历史记录。</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        async function generateMockTrades() {
+            if(!confirm("确定要根据当前持仓生成模拟交易历史吗？")) return;
+            
+            const btn = document.getElementById('btnGenerate');
+            btn.disabled = true;
+            btn.innerHTML = '⏳ 正在时光穿梭中...';
+            
+            try {
+                const res = await fetch('{{ request.scope.get('root_path', '') }}/fund/mock_trades', { method: 'POST' }).then(r => r.json());
+                if(res.ok) {
+                    window.location.reload();
+                } else {
+                    alert('生成失败: ' + res.error);
+                }
+            } catch(e) {
+                alert('网络请求错误');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '🎲 一键生成演示流水 (Mock)';
+            }
+        }
+    </script>
+</body>
+</html>

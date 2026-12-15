@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>慧投AI · 客户持仓分析</title>
+  <style>
+    :root {
+      --page:#f3f6fb;
+      --card:#fff;
+      --line:#d8dee9;
+      --line-soft:#e9edf3;
+      --text:#16161a;
+      --muted:#8e95a3;
+      --blue:#1677ff;
+      --blue-dark:#0b5fc6;
+      --blue-soft:#eef6ff;
+      --red:#e60012;
+      --green:#009944;
+      --shadow:2px 2px 4px 1px rgba(142,147,159,.14);
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      min-height:100vh;
+      background:var(--page);
+      color:var(--text);
+      font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Microsoft YaHei", Arial, sans-serif;
+      font-size:14px;
+      line-height:1.55;
+    }
+    button,input,select { font:inherit; }
+    button { cursor:pointer; }
+    a { color:inherit; text-decoration:none; }
+
+    .topbar {
+      height:50px;
+      background:linear-gradient(90deg,#eef8ff 0%,#dff2ff 48%,#eef9ff 100%);
+      border-bottom:1px solid #b9ddff;
+      box-shadow:0 1px 10px rgba(42,140,255,.10);
+    }
+    .topbar-inner {
+      width:1160px;
+      max-width:calc(100% - 48px);
+      height:50px;
+      margin:auto;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .western-logo { width:132px; height:34px; object-fit:contain; display:block; }
+    .brand-label { color:#0b4e91; font-size:13px; font-weight:700; }
+
+    .page {
+      width:1160px;
+      max-width:calc(100% - 48px);
+      margin:0 auto;
+      padding:18px 0 42px;
+    }
+    .crumb {
+      color:var(--muted);
+      font-size:12px;
+      margin-bottom:10px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .logout { color:var(--blue); font-weight:700; }
+
+    .hero {
+      background:var(--card);
+      border:1px solid var(--line);
+      box-shadow:var(--shadow);
+      padding:22px 24px;
+      display:grid;
+      grid-template-columns:1fr auto;
+      align-items:center;
+      gap:24px;
+      margin-bottom:14px;
+    }
+    .hero h1 { font-size:24px; line-height:1.25; margin-bottom:7px; }
+    .hero p { color:var(--muted); font-size:13px; }
+    .hero-actions { display:flex; gap:10px; }
+    .btn {
+      min-height:36px;
+      border:1px solid var(--line);
+      background:#fff;
+      color:var(--text);
+      padding:0 16px;
+      border-radius:2px;
+      font-weight:700;
+      transition:.15s ease;
+    }
+    .btn:hover { border-color:var(--blue); color:var(--blue); }
+    .btn.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+    .btn.primary:hover { background:var(--blue-dark); }
+    .btn.danger { color:var(--red); }
+    .btn.small { min-height:30px; padding:0 10px; font-size:12px; }
+
+    .summary-grid {
+      display:grid;
+      grid-template-columns:repeat(4,minmax(0,1fr));
+      gap:12px;
+      margin-bottom:14px;
+    }
+    .summary-card {
+      background:var(--card);
+      border:1px solid var(--line);
+      box-shadow:var(--shadow);
+      padding:16px 18px;
+      min-width:0;
+    }
+    .summary-label { color:var(--muted); font-size:12px; margin-bottom:8px; }
+    .summary-value {
+      font-size:24px;
+      font-weight:750;
+      line-height:1.15;
+      font-variant-numeric:tabular-nums;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .summary-sub { color:var(--muted); font-size:11px; margin-top:5px; }
+    .red { color:var(--red)!important; }
+    .green { color:var(--green)!important; }
+    .client-panel {
+      display:grid;
+      grid-template-columns:250px 1fr;
+      gap:0;
+      margin-bottom:14px;
+      background:#fff;
+      border:1px solid var(--line);
+      box-shadow:var(--shadow);
+    }
+    .client-identity {
+      padding:20px;
+      background:linear-gradient(145deg,#0d5eb8,#1682e8);
+      color:#fff;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+      min-height:180px;
+    }
+    .client-kicker { color:rgba(255,255,255,.72); font-size:11px; letter-spacing:.08em; }
+    .client-name { font-size:24px; font-weight:800; margin:6px 0 4px; }
+    .client-id-sub { color:rgba(255,255,255,.76); font-size:12px; }
+    .client-edit {
+      align-self:flex-start; margin-top:18px; min-height:30px; padding:0 11px;
+      border:1px solid rgba(255,255,255,.45); background:rgba(255,255,255,.1);
+      color:#fff; font-size:12px; font-weight:700;
+    }
+    .client-grid {
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      padding:8px 18px;
+    }
+    .client-field { padding:14px 12px; border-bottom:1px solid var(--line-soft); }
+    .client-field:nth-last-child(-n+3) { border-bottom:0; }
+    .client-field-label { color:var(--muted); font-size:11px; margin-bottom:5px; }
+    .client-field-value { font-size:16px; font-weight:780; }
+    .client-field-note { color:var(--muted); font-size:10px; margin-top:2px; }
+
+    .panel {
+      background:var(--card);
+      border:1px solid var(--line);
+      box-shadow:var(--shadow);
+    }
+    .panel-head {
+      min-height:58px;
+      padding:12px 18px;
+      border-bottom:1px solid var(--line);
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:16px;
+    }
+    .panel-title { font-size:17px; font-weight:750; }
+    .panel-meta { color:var(--muted); font-size:12px; margin-top:2px; }
+    .live-state {
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      color:var(--green);
+      font-size:12px;
+      font-weight:700;
+    }
+    .live-dot {
+      width:7px; height:7px; border-radius:50%; background:var(--green);
+      box-shadow:0 0 0 4px rgba(0,153,68,.1);
+    }
+
+    .holdings-table { width:100%; border-collapse:collapse; }
+    .holdings-table th {
+      padding:11px 14px;
+      background:#f7f9fc;
+      border-bottom:1px solid var(--line);
+      color:var(--muted);
+      font-size:12px;
+      font-weight:650;
+      text-align:right;
+      white-space:nowrap;
+    }
+    .holdings-table th:first-child,
+    .holdings-table td:first-child { text-align:left; padding-left:18px; }
+    .holdings-table td {
+      padding:15px 14px;
+      border-bottom:1px solid var(--line-soft);
+      text-align:right;
+      vertical-align:middle;
+      font-variant-numeric:tabular-nums;
+    }
+    .holdings-table tbody tr { transition:background .15s; }
+    .holdings-table tbody tr:hover { background:#f8fbff; }
+    .holdings-table tbody tr:last-child td { border-bottom:0; }
+    .stock-link { display:inline-flex; align-items:center; gap:10px; text-align:left; }
+    .stock-mark {
+      width:34px; height:34px; display:grid; place-items:center;
+      background:var(--blue-soft); color:var(--blue); font-weight:800;
+    }
+    .stock-name { font-weight:750; line-height:1.3; }
+    .stock-code { color:var(--muted); font-size:11px; margin-top:2px; font-family:monospace; }
+    .price-main { font-weight:750; }
+    .price-change { font-size:11px; margin-top:2px; }
+    .muted { color:var(--muted); }
+    .pnl-main { font-weight:750; }
+    .weight-bar {
+      width:72px; height:4px; margin:5px 0 0 auto; background:#e9edf3;
+      overflow:hidden;
+    }
+    .weight-fill { height:100%; background:var(--blue); }
+    .row-actions {
+      display:flex;
+      justify-content:flex-end;
+      gap:6px;
+      white-space:nowrap;
+    }
+    .action-link {
+      min-height:30px;
+      display:inline-flex;
+      align-items:center;
+      padding:0 10px;
+      border:1px solid var(--line);
+      background:#fff;
+      color:var(--text);
+      font-size:12px;
+      font-weight:700;
+    }
+    .action-link:hover { border-color:var(--blue); color:var(--blue); }
+    .action-link.report { background:var(--blue); border-color:var(--blue); color:#fff; }
+    .icon-btn {
+      width:30px; height:30px; border:1px solid var(--line); background:#fff;
+      color:var(--muted); font-weight:800;
+    }
+    .icon-btn:hover { border-color:var(--red); color:var(--red); }
+
+    .empty {
+      padding:58px 24px 64px;
+      text-align:center;
+      color:var(--muted);
+    }
+    .empty-icon {
+      width:54px; height:54px; display:grid; place-items:center; margin:0 auto 14px;
+      background:var(--blue-soft); color:var(--blue); font-size:26px;
+    }
+    .empty h3 { color:var(--text); font-size:17px; margin-bottom:6px; }
+
+    dialog {
+      width:520px;
+      max-width:calc(100% - 32px);
+      border:0;
+      padding:0;
+      box-shadow:0 20px 60px rgba(17,36,64,.26);
+    }
+    dialog::backdrop { background:rgba(12,28,48,.46); backdrop-filter:blur(2px); }
+    .dialog-head {
+      padding:17px 20px;
+      border-bottom:1px solid var(--line);
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    }
+    .dialog-title { font-size:17px; font-weight:750; }
+    .dialog-close { border:0; background:transparent; color:var(--muted); font-size:24px; line-height:1; }
+    .dialog-body { padding:20px; }
+    .field { margin-bottom:15px; }
+    .field label {
+      display:flex; justify-content:space-between; margin-bottom:6px;
+      font-size:12px; font-weight:700; color:#4d5563;
+    }
+    .field-hint { color:var(--muted); font-weight:400; }
+    .field input,.field select {
+      width:100%;
+      height:40px;
+      border:1px solid var(--line);
+      border-radius:2px;
+      padding:0 12px;
+      outline:none;
+      color:var(--text);
+      background:#fff;
+    }
+    .field input:focus,.field select:focus { border-color:var(--blue); box-shadow:0 0 0 2px rgba(22,119,255,.10); }
+    .field-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .search-box { position:relative; }
+    .search-results {
+      position:absolute;
+      top:44px;
+      left:0;
+      right:0;
+      z-index:20;
+      display:none;
+      max-height:230px;
+      overflow:auto;
+      background:#fff;
+      border:1px solid var(--line);
+      box-shadow:0 8px 24px rgba(17,36,64,.14);
+    }
+    .search-results.show { display:block; }
+    .search-option {
+      width:100%;
+      padding:10px 12px;
+      border:0;
+      border-bottom:1px solid var(--line-soft);
+      background:#fff;
+      display:flex;
+      justify-content:space-between;
+      text-align:left;
+    }
+    .search-option:hover { background:var(--blue-soft); }
+    .search-option-code { color:var(--blue); font-family:monospace; }
+    .quote-preview {
+      display:none;
+      grid-template-columns:1fr auto;
+      gap:10px;
+      padding:12px;
+      background:#f7f9fc;
+      border:1px solid var(--line-soft);
+      margin-bottom:15px;
+    }
+    .quote-preview.show { display:grid; }
+    .quote-preview-price { font-size:20px; font-weight:750; }
+    .dialog-actions {
+      display:flex;
+      justify-content:flex-end;
+      gap:8px;
+      padding:14px 20px;
+      border-top:1px solid var(--line);
+      background:#f7f9fc;
+    }
+
+    .toast {
+      position:fixed;
+      top:68px;
+      left:50%;
+      transform:translate(-50%,-15px);
+      z-index:100;
+      padding:10px 16px;
+      background:#17233a;
+      color:#fff;
+      box-shadow:0 8px 28px rgba(0,0,0,.22);
+      opacity:0;
+      pointer-events:none;
+      transition:.2s;
+    }
+    .toast.show { opacity:1; transform:translate(-50%,0); }
+
+    .diagnosis-panel {
+      margin-bottom:14px;
+      background:linear-gradient(120deg,#fafdff 0%,#fff 58%,#f1f8ff 100%);
+      border:1px solid #cddff5;
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .diagnosis-head {
+      min-height:66px;
+      padding:13px 18px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:18px;
+      border-bottom:1px solid #dce9f7;
+    }
+    .diagnosis-brand { display:flex; align-items:center; gap:12px; }
+    .diagnosis-brand img { width:40px; height:40px; object-fit:contain; }
+    .diagnosis-title { font-size:17px; font-weight:800; }
+    .diagnosis-sub { color:var(--muted); font-size:12px; margin-top:2px; }
+    .diagnosis-body { padding:18px; }
+    .diagnosis-placeholder {
+      min-height:84px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:var(--muted);
+      text-align:center;
+    }
+    .diagnosis-loading { display:none; align-items:center; gap:10px; color:var(--blue); font-weight:700; }
+    .diagnosis-loading.show { display:flex; }
+    .loading-ring {
+      width:18px; height:18px; border:2px solid #cfe2fa; border-top-color:var(--blue);
+      border-radius:50%; animation:spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .diagnosis-result { display:none; }
+    .diagnosis-result.show { display:block; }
+    .diagnosis-summary {
+      display:grid;
+      grid-template-columns:130px 1fr;
+      gap:16px;
+      padding-bottom:16px;
+      border-bottom:1px solid var(--line-soft);
+    }
+    .risk-meter {
+      background:var(--blue-soft);
+      min-height:96px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+    }
+    .risk-meter span { color:var(--muted); font-size:11px; }
+    .risk-meter strong { color:var(--blue); font-size:23px; margin-top:4px; }
+    .diagnosis-headline { font-size:17px; font-weight:800; line-height:1.65; margin-bottom:8px; }
+    .diagnosis-source { color:var(--muted); font-size:11px; }
+    .diagnosis-grid {
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+      margin-top:14px;
+    }
+    .diagnosis-block { border:1px solid var(--line-soft); padding:13px 14px; background:#fff; }
+    .diagnosis-block h4 { font-size:13px; margin-bottom:8px; }
+    .diagnosis-block p,.diagnosis-block li { color:#535d6b; font-size:12.5px; line-height:1.7; }
+    .diagnosis-block ul { padding-left:18px; }
+    .diagnosis-block.emphasis { background:#f6faff; border-color:#cfe2f8; }
+    .diagnosis-block.talking { grid-column:1/-1; border-left:3px solid var(--blue); }
+    .diagnosis-disclaimer {
+      margin-top:12px; color:var(--muted); font-size:11px; padding-top:10px;
+      border-top:1px dashed var(--line);
+    }
+
+    .ai-float { position:fixed; right:24px; bottom:24px; z-index:80; }
+    .ai-robot {
+      width:64px; height:64px; min-width:64px;
+      padding:6px;
+      border:2px solid #9ed2ff;
+      background:linear-gradient(180deg, #f5fbff 0%, #d8efff 100%);
+      box-shadow:0 14px 34px rgba(42,140,255,.26);
+      border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      color:#0b4e91; font-size:15px; font-weight:900;
+      cursor:pointer;
+    }
+    .ai-robot img {
+      width:48px; height:48px; object-fit:contain;
+      border-radius:50%; display:block; flex:0 0 auto;
+    }
+    .ai-robot span { display:none; }
+    .ai-card {
+      position:absolute; right:0; bottom:76px; width:560px; max-width:calc(100vw - 32px);
+      display:none; background:#fff; border:1px solid var(--line);
+      box-shadow:0 18px 48px rgba(17,36,64,.24);
+    }
+    .ai-card.show { display:block; }
+    .ai-head {
+      padding:14px 15px; background:linear-gradient(90deg,#eef8ff,#e5f3ff);
+      border-bottom:1px solid #cfe3f8; display:flex; justify-content:space-between; gap:12px;
+    }
+    .ai-head strong { color:#0b4e91; }
+    .ai-head span { display:block; color:#67819b; font-size:11px; margin-top:2px; }
+    .ai-close { border:0; background:transparent; color:#6f8192; font-size:20px; }
+    .ai-context {
+      padding:10px 14px; background:#f7fbff; border-bottom:1px solid #dbeaf8;
+      color:#567088; font-size:11px;
+    }
+    .ai-messages { max-height:390px; min-height:240px; overflow:auto; padding:14px; }
+    .ai-message {
+      width:fit-content; max-width:92%; padding:10px 11px; margin-bottom:10px;
+      background:#f4f7fb; color:#465161; font-size:12.5px; line-height:1.65;
+    }
+    .ai-message.user { margin-left:auto; background:var(--blue); color:#fff; }
+    .ai-message.assistant { white-space:pre-line; }
+    .quick-questions { display:flex; gap:6px; flex-wrap:wrap; padding:0 14px 10px; }
+    .quick-question {
+      border:1px solid #cfe0f5; color:var(--blue); background:#f7fbff;
+      padding:5px 8px; font-size:11px;
+    }
+    .ai-input-row { border-top:1px solid var(--line); padding:10px; display:flex; gap:7px; }
+    .ai-input {
+      flex:1; height:36px; border:1px solid var(--line); padding:0 9px; outline:none;
+    }
+    .ai-input:focus { border-color:var(--blue); }
+    .ai-send { width:58px; border:1px solid var(--blue); background:var(--blue); color:#fff; font-weight:700; }
+
+    @media (max-width:900px) {
+      .client-panel { grid-template-columns:1fr; }
+      .client-identity { min-height:auto; }
+      .summary-grid { grid-template-columns:repeat(2,1fr); }
+      .table-wrap { overflow-x:auto; }
+      .holdings-table { min-width:900px; }
+    }
+    @media (max-width:640px) {
+      .topbar-inner,.page { max-width:calc(100% - 24px); }
+      .brand-label { display:none; }
+      .hero { grid-template-columns:1fr; padding:18px; }
+      .hero h1 { font-size:21px; }
+      .hero-actions { width:100%; }
+      .hero-actions .btn { flex:1; }
+      .summary-grid { grid-template-columns:1fr 1fr; gap:8px; }
+      .client-grid { grid-template-columns:1fr 1fr; padding:8px; }
+      .client-field:nth-last-child(-n+3) { border-bottom:1px solid var(--line-soft); }
+      .client-field:nth-last-child(-n+2) { border-bottom:0; }
+      .summary-card { padding:13px; }
+      .summary-value { font-size:19px; }
+      .field-row { grid-template-columns:1fr; gap:0; }
+      .diagnosis-head { align-items:flex-start; }
+      .diagnosis-summary,.diagnosis-grid { grid-template-columns:1fr; }
+      .risk-meter { min-height:74px; }
+      .ai-float { right:14px; bottom:14px; }
+      .ai-robot {
+        width:56px; min-width:56px; height:56px; padding:5px;
+      }
+      .ai-robot img { width:42px; height:42px; }
+      .ai-card { bottom:66px; width:calc(100vw - 28px); }
+    }
+  </style>
+</head>
+<body>
+  {% if not request.state.pilot_ui %}
+  <header class="topbar">
+    <div class="topbar-inner">
+      <img class="western-logo" src="{{ request.scope.get('root_path', '') }}/static/images/western-logo.svg" alt="西部证券">
+      <div class="brand-label">慧投AI · 投顾赋能</div>
+    </div>
+  </header>
+  {% endif %}
+
+  <main class="page">
+    {% if not request.state.pilot_ui %}
+    <div class="crumb">
+      <span>客户服务 / 持仓分析工作台</span>
+      <span>{{ user.username }}　<a class="logout" href="{{ request.scope.get('root_path', '') }}/admin/usage">使用统计</a>　<a class="logout" href="/wealth-advisor/" target="_top">返回工作台</a></span>
+    </div>
+    {% endif %}
+
+    <section class="hero">
+      <div>
+        <h1>客户持仓分析</h1>
+        <p>汇总客户画像、适当性信息与真实持仓特征，为组合诊断、投资建议和客户沟通提供可复核依据。</p>
+      </div>
+      <div class="hero-actions">
+        <button class="btn" type="button" id="refreshQuotes">刷新行情</button>
+        <button class="btn" type="button" id="openStockDiagnosis">个股诊断</button>
+        <button class="btn primary" type="button" id="openAdd">维护持仓</button>
+      </div>
+    </section>
+
+    <section class="client-panel" aria-label="客户画像">
+      <div class="client-identity">
+        <div>
+          <div class="client-kicker">CLIENT PROFILE · 客户画像</div>
+          <div class="client-name">{{ customer_profile.name }}</div>
+          <div class="client-id-sub">客户号 {{ "%06d"|format(user.user_id) }} · 投顾服务视图</div>
+        </div>
+        <button class="client-edit" id="editClientProfile" type="button">编辑客户画像</button>
+      </div>
+      <div class="client-grid">
+        <div class="client-field">
+          <div class="client-field-label">年龄</div>
+          <div class="client-field-value">{{ customer_profile.age }}岁</div>
+          <div class="client-field-note">用于评估投资期限与流动性需求</div>
+        </div>
+        <div class="client-field">
+          <div class="client-field-label">常住地域</div>
+          <div class="client-field-value">{{ customer_profile.region }}</div>
+          <div class="client-field-note">辅助理解区域与家庭资产背景</div>
+        </div>
+        <div class="client-field">
+          <div class="client-field-label">风险偏好</div>
+          <div class="client-field-value">{{ customer_profile.risk_preference }}</div>
+          <div class="client-field-note">客户主观风险意愿</div>
+        </div>
+        <div class="client-field">
+          <div class="client-field-label">适当性评级</div>
+          <div class="client-field-value">{{ customer_profile.suitability_rating }}</div>
+          <div class="client-field-note">正式建议前必须复核有效期</div>
+        </div>
+        <div class="client-field">
+          <div class="client-field-label">投资风格</div>
+          <div class="client-field-value">{{ customer_profile.invest_style }}</div>
+          <div class="client-field-note">由客户设定与持仓行为交叉验证</div>
+        </div>
+        <div class="client-field">
+          <div class="client-field-label">平均持仓周期</div>
+          <div class="client-field-value">{{ customer_profile.average_holding_days }}天</div>
+          <div class="client-field-note">按持仓市值加权计算</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="summary-grid" aria-label="账户概览">
+      <article class="summary-card">
+        <div class="summary-label">持仓总市值</div>
+        <div class="summary-value" id="summaryMarketValue">¥{{ "%.2f"|format(total_asset - cash_balance) }}</div>
+        <div class="summary-sub">按最新行情实时计算</div>
+      </article>
+      <article class="summary-card">
+        <div class="summary-label">持仓总盈亏</div>
+        <div class="summary-value {{ 'red' if total_pnl > 0 else ('green' if total_pnl < 0 else '') }}" id="summaryPnl">
+          {{ '+' if total_pnl > 0 else '' }}¥{{ "%.2f"|format(total_pnl) }}
+        </div>
+        <div class="summary-sub" id="summaryPnlRate">相对持仓成本</div>
+      </article>
+      <article class="summary-card">
+        <div class="summary-label">账户可用现金</div>
+        <div class="summary-value" id="summaryCash">¥{{ "%.2f"|format(cash_balance) }}</div>
+        <div class="summary-sub">用于测算组合仓位与流动性</div>
+      </article>
+      <article class="summary-card">
+        <div class="summary-label">持仓仓位</div>
+        <div class="summary-value" id="summaryPosition">{{ "%.1f"|format(position_ratio) }}%</div>
+        <div class="summary-sub">{{ stocks|length }} 个持仓标的</div>
+      </article>
+    </section>
+
+    <section class="diagnosis-panel" id="portfolioDiagnosis">
+      <div class="diagnosis-head">
+        <div class="diagnosis-brand">
+          <img src="{{ request.scope.get('root_path', '') }}/static/images/huitou-ai.png" alt="慧投AI">
+          <div>
+            <div class="diagnosis-title">客户持仓诊断</div>
+            <div class="diagnosis-sub">结合客户画像、适当性、持仓行为、盈亏结构、集中度与市场主线</div>
+          </div>
+        </div>
+        <button class="btn primary" id="runDiagnosis" type="button">刷新客户诊断</button>
+      </div>
+      <div class="diagnosis-body">
+        <div class="diagnosis-placeholder" id="diagnosisPlaceholder">
+          正在读取客户画像、持仓成本与实时行情，先生成客观组合诊断，再在后台补充慧投AI研判。
+        </div>
+        <div class="diagnosis-loading" id="diagnosisLoading">
+          <span class="loading-ring"></span><span>正在识别持仓风格、风险暴露与市场主线匹配度…</span>
+        </div>
+        <div class="diagnosis-result" id="diagnosisResult">
+          <div class="diagnosis-summary">
+            <div class="risk-meter"><span>组合风险等级</span><strong id="diagRisk">--</strong></div>
+            <div>
+              <div class="diagnosis-headline" id="diagHeadline">--</div>
+              <div class="diagnosis-source" id="diagSource">--</div>
+            </div>
+          </div>
+          <div class="diagnosis-grid">
+            <div class="diagnosis-block"><h4>客户风格与仓位</h4><p id="diagStyle">--</p></div>
+            <div class="diagnosis-block emphasis"><h4>适当性匹配</h4><p id="diagSuitability">--</p></div>
+            <div class="diagnosis-block"><h4>持仓行为特征</h4><p id="diagBehavior">--</p></div>
+            <div class="diagnosis-block"><h4>盈亏结构</h4><p id="diagPnl">--</p></div>
+            <div class="diagnosis-block"><h4>市场主线匹配</h4><p id="diagMarket">--</p></div>
+            <div class="diagnosis-block"><h4>主要风险</h4><ul id="diagRisks"></ul></div>
+            <div class="diagnosis-block" style="grid-column:1/-1"><h4>组合优化建议</h4><ul id="diagActions"></ul></div>
+            <div class="diagnosis-block talking"><h4>投顾沟通参考话术</h4><ul id="diagTalkingPoints"></ul></div>
+            <div class="diagnosis-block" style="grid-column:1/-1"><h4>下次沟通前需核实</h4><ul id="diagFollowups"></ul></div>
+          </div>
+          <div class="diagnosis-disclaimer" id="diagDisclaimer"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">持仓明细</div>
+          <div class="panel-meta">点击股票名称或“个股分析”进入慧投AI综合报告</div>
+        </div>
+        <div class="live-state"><span class="live-dot"></span><span id="liveText">实时行情</span></div>
+      </div>
+
+      {% if stocks %}
+      <div class="table-wrap">
+        <table class="holdings-table">
+          <thead>
+            <tr>
+              <th>股票</th>
+              <th>最新价 / 涨跌</th>
+              <th>持仓 / 成本</th>
+              <th>市值</th>
+              <th>持仓盈亏</th>
+              <th>仓位</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for s in stocks %}
+            {% set q = quotes.get(s.symbol, {}) %}
+            {% set price = q.price or 0 %}
+            {% set market_value = s._market_value or 0 %}
+            {% set cost_value = s._cost_value or 0 %}
+            {% set pnl_value = market_value - cost_value %}
+            <tr class="holding-row"
+                data-id="{{ s.id }}"
+                data-symbol="{{ s.symbol }}"
+                data-name="{{ s.name or s.symbol }}"
+                data-quantity="{{ s.quantity or 0 }}"
+                data-cost="{{ s.cost_price or 0 }}"
+                data-price="{{ price }}"
+                data-tags="{{ s.tags or '' }}"
+                data-date="{{ s.buy_date.strftime('%Y-%m-%d') if s.buy_date else '' }}">
+              <td>
+                <a class="stock-link" href="{{ request.scope.get('root_path', '') }}/diagnosis/report/{{ s.symbol }}">
+                  <span class="stock-mark">{{ (s.name or s.symbol)[:1] }}</span>
+                  <span>
+                    <span class="stock-name">{{ s.name or s.symbol }}</span>
+                    <span class="stock-code">{{ s.symbol }}</span>
+                  </span>
+                </a>
+              </td>
+              <td>
+                <div class="price-main live-price">{% if price %}¥{{ "%.2f"|format(price) }}{% else %}--{% endif %}</div>
+                <div class="price-change live-change {{ 'red' if (q.change_pct or 0) >= 0 else 'green' }}">
+                  {% if q.change_pct is not none %}
+                    {{ '+' if q.change_pct >= 0 else '' }}{{ "%.2f"|format(q.change_pct) }}%
+                    {% if q.is_previous_close %} · {{ q.date }}收盘{% endif %}
+                  {% else %}行情待更新{% endif %}
+                </div>
+              </td>
+              <td>
+                <div><strong>{{ s.quantity or 0 }}</strong> 股</div>
+                <div class="muted">成本 ¥{{ "%.2f"|format(s.cost_price or 0) }}</div>
+              </td>
+              <td class="market-value">¥{{ "%.2f"|format(market_value) }}</td>
+              <td>
+                <div class="pnl-main {{ 'red' if pnl_value > 0 else ('green' if pnl_value < 0 else '') }}">
+                  {{ '+' if pnl_value > 0 else '' }}¥{{ "%.2f"|format(pnl_value) }}
+                </div>
+                <div class="muted pnl-rate">{{ '+' if s._pnl_pct > 0 else '' }}{{ "%.2f"|format(s._pnl_pct or 0) }}%</div>
+              </td>
+              <td>
+                <div class="weight-value">{{ "%.1f"|format(s._weight or 0) }}%</div>
+                <div class="weight-bar"><div class="weight-fill" style="width:{{ [s._weight or 0, 100]|min }}%"></div></div>
+              </td>
+              <td>
+                <div class="row-actions">
+                  <button class="action-link edit-holding" type="button">调整持仓</button>
+                  <a class="action-link report" href="{{ request.scope.get('root_path', '') }}/diagnosis/report/{{ s.symbol }}">个股分析</a>
+                  <form action="{{ request.scope.get('root_path', '') }}/portfolio/delete/{{ s.id }}" method="post" data-stock-name="{{ s.name or s.symbol }}" onsubmit="return confirm('确认移除 ' + this.dataset.stockName + '？')">
+                    <button class="icon-btn" type="submit" title="移除持仓">×</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty">
+        <div class="empty-icon">＋</div>
+        <h3>还没有客户持仓记录</h3>
+        <p>点击“维护持仓”，录入股票、持仓数量、成本价和建仓日期。</p>
+      </div>
+      {% endif %}
+    </section>
+  </main>
+
+  <div class="ai-float">
+    <button class="ai-robot" id="aiRobot" type="button" aria-label="打开慧投AI">
+      <img src="{{ request.scope.get('root_path', '') }}/static/images/huitou-ai.png" alt="">
+      <span>慧投AI</span>
+    </button>
+    <section class="ai-card" id="aiCard">
+      <div class="ai-head">
+        <div><strong>慧投AI · 投顾客户助手</strong><span>基于客户画像、持仓明细和当前诊断协助投顾分析</span></div>
+        <button class="ai-close" id="aiClose" type="button">×</button>
+      </div>
+      <div class="ai-context">
+        当前上下文：{{ customer_profile.name }} · {{ customer_profile.age }}岁 ·
+        {{ customer_profile.risk_preference }}型 · {{ customer_profile.suitability_rating }} ·
+        {{ stocks|length }}只持仓 · 仓位{{ "%.1f"|format(position_ratio) }}%
+      </div>
+      <div class="ai-messages" id="aiMessages">
+        <div class="ai-message assistant">你好，我已读取当前客户画像和持仓上下文，可以协助判断适当性匹配、组合风险，并整理客户沟通话术。</div>
+      </div>
+      <div class="quick-questions">
+        <button class="quick-question" type="button">生成本次客户回访话术</button>
+        <button class="quick-question" type="button">检查适当性与组合风险是否匹配</button>
+        <button class="quick-question" type="button">解释组合盈亏的主要来源</button>
+        <button class="quick-question" type="button">列出需要优先沟通的三项风险</button>
+        <button class="quick-question" type="button">给出下次沟通前的核实清单</button>
+      </div>
+      <div class="ai-input-row">
+        <input class="ai-input" id="aiInput" maxlength="500" placeholder="询问客户画像、持仓风险或生成沟通话术">
+        <button class="ai-send" id="aiSend" type="button">发送</button>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="stockDiagnosisDialog">
+    <div class="dialog-head">
+      <div>
+        <div class="dialog-title">个股诊断</div>
+        <div class="muted">无需加入客户持仓，直接查询任意A股综合报告</div>
+      </div>
+      <button class="dialog-close" type="button" data-close="stockDiagnosisDialog">×</button>
+    </div>
+    <div class="dialog-body">
+      <div class="field search-box">
+        <label>搜索股票 <span class="field-hint">支持名称或代码</span></label>
+        <input id="diagnosisStockSearch" type="text" placeholder="例如：贵州茅台 / 600519" autocomplete="off">
+        <div class="search-results" id="diagnosisSearchResults"></div>
+      </div>
+      <div class="diagnosis-disclaimer">选择股票后将打开个股综合报告，客户持仓数据不会被修改。</div>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close="stockDiagnosisDialog">取消</button>
+    </div>
+  </dialog>
+
+  <dialog id="profileDialog">
+    <form id="profileForm">
+      <div class="dialog-head">
+        <div class="dialog-title">维护客户画像</div>
+        <button class="dialog-close" type="button" data-close="profileDialog">×</button>
+      </div>
+      <div class="dialog-body">
+        <div class="field-row">
+          <div class="field">
+            <label>客户称呼</label>
+            <input name="customer_name" value="{{ customer_profile.name }}" maxlength="30" required>
+          </div>
+          <div class="field">
+            <label>年龄</label>
+            <input name="age" type="number" min="18" max="100" value="{{ customer_profile.age or '' }}" placeholder="例如：45">
+          </div>
+        </div>
+        <div class="field">
+          <label>常住地域</label>
+          <input name="region" value="{{ customer_profile.region }}" placeholder="例如：陕西西安">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>风险偏好</label>
+            <select name="risk_preference">
+              {% for option in ['保守','稳健','平衡','进取','激进'] %}
+                <option value="{{ option }}" {{ 'selected' if customer_profile.risk_preference == option else '' }}>{{ option }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>适当性评级</label>
+            <select name="suitability_rating">
+              {% for option in ['C1','C2','C3','C4','C5'] %}
+                <option value="{{ option }}" {{ 'selected' if customer_profile.suitability_rating == option else '' }}>{{ option }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>投资风格</label>
+          <select name="invest_style">
+            {% for option in ['短线','波段','均衡配置','中长线','长期价值'] %}
+              <option value="{{ option }}" {{ 'selected' if customer_profile.invest_style == option else '' }}>{{ option }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>平均持仓周期（天） <span class="field-hint">建仓日期完整时系统自动重算</span></label>
+          <input name="average_holding_days" type="number" min="1" max="3650" value="{{ customer_profile.average_holding_days }}">
+        </div>
+        <div class="diagnosis-disclaimer">客户画像仅用于投顾服务辅助。适当性评级应以公司正式系统中的有效记录为准。</div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-close="profileDialog">取消</button>
+        <button class="btn primary" type="submit">保存客户画像</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="addDialog">
+    <form action="{{ request.scope.get('root_path', '') }}/portfolio/add" method="post" id="addForm">
+      <div class="dialog-head">
+        <div class="dialog-title">新增客户持仓</div>
+        <button class="dialog-close" type="button" data-close="addDialog">×</button>
+      </div>
+      <div class="dialog-body">
+        <div class="field search-box">
+          <label>股票 <span class="field-hint">输入名称或代码搜索</span></label>
+          <input id="stockSearch" type="text" placeholder="例如：贵州茅台 / 600519" autocomplete="off" required>
+          <input id="addSymbol" name="symbol" type="hidden">
+          <input id="addName" name="name" type="hidden">
+          <input id="addIndustry" name="industry" type="hidden">
+          <div class="search-results" id="searchResults"></div>
+        </div>
+        <div class="quote-preview" id="quotePreview">
+          <div>
+            <strong id="previewName">--</strong>
+            <div class="muted" id="previewCode">--</div>
+          </div>
+          <div>
+            <div class="quote-preview-price" id="previewPrice">--</div>
+            <div class="price-change" id="previewChange">--</div>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>持仓数量（股）</label>
+            <input name="quantity" type="number" min="0" step="100" placeholder="例如：1000" required>
+          </div>
+          <div class="field">
+            <label>持仓成本（元/股）</label>
+            <input id="addCost" name="cost_price" type="number" min="0" step="0.001" placeholder="例如：1500.00" required>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>建仓日期 <span class="field-hint">选填</span></label>
+            <input name="buy_date" type="date">
+          </div>
+          <div class="field">
+            <label>备注标签 <span class="field-hint">选填</span></label>
+            <input name="tags" type="text" placeholder="例如：核心持仓">
+          </div>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-close="addDialog">取消</button>
+        <button class="btn primary" type="submit">确认建仓</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="editDialog">
+    <form method="post" id="editForm">
+      <div class="dialog-head">
+        <div>
+          <div class="dialog-title" id="editTitle">调整持仓</div>
+          <div class="muted" id="editSymbol"></div>
+        </div>
+        <button class="dialog-close" type="button" data-close="editDialog">×</button>
+      </div>
+      <div class="dialog-body">
+        <div class="field-row">
+          <div class="field">
+            <label>持仓数量（股）</label>
+            <input id="editQuantity" name="quantity" type="number" min="0" step="100" required>
+          </div>
+          <div class="field">
+            <label>平均成本（元/股）</label>
+            <input id="editCost" name="cost_price" type="number" min="0" step="0.001" required>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>建仓日期 <span class="field-hint">选填</span></label>
+            <input id="editDate" name="buy_date" type="date">
+          </div>
+          <div class="field">
+            <label>备注标签 <span class="field-hint">选填</span></label>
+            <input id="editTags" name="tags" type="text">
+          </div>
+        </div>
+        <p class="muted">直接填写调整后的总股数和最新平均成本。数量填 0 表示保留标的但模拟空仓。</p>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-close="editDialog">取消</button>
+        <button class="btn primary" type="submit">保存调整</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const money = value => '¥' + Number(value || 0).toLocaleString('zh-CN', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    });
+    const signedMoney = value => (value > 0 ? '+' : '') + money(value);
+    const signedPercent = value => (value > 0 ? '+' : '') + Number(value || 0).toFixed(2) + '%';
+    const stockDiagnosisDialog = document.getElementById('stockDiagnosisDialog');
+    const profileDialog = document.getElementById('profileDialog');
+    const addDialog = document.getElementById('addDialog');
+    const editDialog = document.getElementById('editDialog');
+    const toast = document.getElementById('toast');
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1800);
+    }
+
+    document.getElementById('openAdd').addEventListener('click', () => {
+      addDialog.showModal();
+      fetch('{{ request.scope.get('root_path', '') }}/api/usage/event', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({action:'holding_view'}), keepalive:true
+      }).catch(() => {});
+    });
+    document.getElementById('openStockDiagnosis').addEventListener('click', () => {
+      stockDiagnosisDialog.showModal();
+      setTimeout(() => document.getElementById('diagnosisStockSearch').focus(), 50);
+    });
+    document.getElementById('editClientProfile').addEventListener('click', () => profileDialog.showModal());
+    document.querySelectorAll('[data-close]').forEach(button => {
+      button.addEventListener('click', () => document.getElementById(button.dataset.close).close());
+    });
+    [stockDiagnosisDialog, profileDialog, addDialog, editDialog].forEach(dialog => {
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+      });
+    });
+
+    const diagnosisSearchInput = document.getElementById('diagnosisStockSearch');
+    const diagnosisResultsBox = document.getElementById('diagnosisSearchResults');
+    let diagnosisSearchTimer;
+    diagnosisSearchInput.addEventListener('input', () => {
+      clearTimeout(diagnosisSearchTimer);
+      const keyword = diagnosisSearchInput.value.trim();
+      if (!keyword) {
+        diagnosisResultsBox.classList.remove('show');
+        diagnosisResultsBox.innerHTML = '';
+        return;
+      }
+      diagnosisSearchTimer = setTimeout(async () => {
+        try {
+          const result = await fetch('{{ request.scope.get('root_path', '') }}/api/search?q=' + encodeURIComponent(keyword)).then(r => r.json());
+          diagnosisResultsBox.innerHTML = '';
+          if (!result.ok || !result.data?.length) {
+            diagnosisResultsBox.innerHTML = '<div class="search-option muted">未找到匹配股票</div>';
+          } else {
+            result.data.slice(0, 8).forEach(item => {
+              const option = document.createElement('button');
+              option.type = 'button';
+              option.className = 'search-option';
+              const name = document.createElement('span');
+              const code = document.createElement('span');
+              name.textContent = item.name || item.code;
+              code.className = 'search-option-code';
+              code.textContent = item.code;
+              option.append(name, code);
+              option.addEventListener('click', () => {
+                window.location.href = "{{ request.scope.get('root_path', '') }}/diagnosis/report/" + encodeURIComponent(item.code) + '?init=1';
+              });
+              diagnosisResultsBox.appendChild(option);
+            });
+          }
+          diagnosisResultsBox.classList.add('show');
+        } catch (error) {
+          diagnosisResultsBox.innerHTML = '<div class="search-option muted">股票搜索暂时不可用</div>';
+          diagnosisResultsBox.classList.add('show');
+        }
+      }, 180);
+    });
+    document.getElementById('profileForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const payload = Object.fromEntries(form.entries());
+      payload.age = payload.age ? Number(payload.age) : null;
+      try {
+        const response = await fetch('{{ request.scope.get('root_path', '') }}/portfolio/customer-profile', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!result.ok) throw new Error(result.error || '客户画像保存失败');
+        showToast('客户画像已保存');
+        profileDialog.close();
+        setTimeout(() => window.location.reload(), 450);
+      } catch (error) {
+        showToast(error.message || '客户画像保存失败');
+      }
+    });
+
+    document.querySelectorAll('.edit-holding').forEach(button => {
+      button.addEventListener('click', () => {
+        const row = button.closest('.holding-row');
+        document.getElementById('editForm').action = '{{ request.scope.get('root_path', '') }}/portfolio/edit/' + row.dataset.id;
+        document.getElementById('editTitle').textContent = '调整 · ' + row.dataset.name;
+        document.getElementById('editSymbol').textContent = row.dataset.symbol;
+        document.getElementById('editQuantity').value = row.dataset.quantity;
+        document.getElementById('editCost').value = row.dataset.cost;
+        document.getElementById('editTags').value = row.dataset.tags;
+        document.getElementById('editDate').value = row.dataset.date;
+        editDialog.showModal();
+      });
+    });
+
+    const searchInput = document.getElementById('stockSearch');
+    const resultsBox = document.getElementById('searchResults');
+    let searchTimer;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      const keyword = searchInput.value.trim();
+      if (!keyword) {
+        resultsBox.classList.remove('show');
+        return;
+      }
+      searchTimer = setTimeout(async () => {
+        try {
+          const response = await fetch('{{ request.scope.get('root_path', '') }}/api/search?q=' + encodeURIComponent(keyword));
+          const result = await response.json();
+          resultsBox.innerHTML = '';
+          if (!result.ok || !result.data.length) {
+            resultsBox.innerHTML = '<div class="search-option muted">未找到匹配股票</div>';
+          } else {
+            result.data.slice(0, 8).forEach(item => {
+              const option = document.createElement('button');
+              option.type = 'button';
+              option.className = 'search-option';
+              const name = document.createElement('span');
+              const code = document.createElement('span');
+              name.textContent = item.name || item.code;
+              code.className = 'search-option-code';
+              code.textContent = item.code;
+              option.append(name, code);
+              option.addEventListener('click', () => selectStock(item));
+              resultsBox.appendChild(option);
+            });
+          }
+          resultsBox.classList.add('show');
+        } catch (error) {
+          showToast('股票搜索暂时不可用');
+        }
+      }, 220);
+    });
+
+    async function selectStock(item) {
+      searchInput.value = `${item.name || ''} ${item.code}`.trim();
+      document.getElementById('addSymbol').value = item.code;
+      document.getElementById('addName').value = item.name || '';
+      resultsBox.classList.remove('show');
+      document.getElementById('previewName').textContent = item.name || item.code;
+      document.getElementById('previewCode').textContent = item.code;
+      document.getElementById('quotePreview').classList.add('show');
+      try {
+        const [quoteResult, infoResult] = await Promise.all([
+          fetch('{{ request.scope.get('root_path', '') }}/api/quote/' + encodeURIComponent(item.code)).then(r => r.json()),
+          fetch('{{ request.scope.get('root_path', '') }}/api/stock-info/' + encodeURIComponent(item.code)).then(r => r.json())
+        ]);
+        if (quoteResult.ok && quoteResult.data) {
+          const quote = quoteResult.data;
+          document.getElementById('previewPrice').textContent = quote.price ? money(quote.price) : '--';
+          const change = Number(quote.change_pct || 0);
+          const changeEl = document.getElementById('previewChange');
+          changeEl.textContent = signedPercent(change);
+          changeEl.className = 'price-change ' + (change >= 0 ? 'red' : 'green');
+          if (quote.price) document.getElementById('addCost').placeholder = `当前价 ${Number(quote.price).toFixed(2)}`;
+        }
+        if (infoResult.ok && infoResult.data) {
+          document.getElementById('addIndustry').value = infoResult.data.industry || '';
+          if (!document.getElementById('addName').value) {
+            document.getElementById('addName').value = infoResult.data.name || '';
+          }
+        }
+      } catch (error) {
+        showToast('行情加载失败，可继续手工录入成本');
+      }
+    }
+
+    document.getElementById('addForm').addEventListener('submit', event => {
+      if (!document.getElementById('addSymbol').value) {
+        event.preventDefault();
+        showToast('请先从搜索结果中选择股票');
+      }
+    });
+
+    async function refreshQuotes(showMessage = true) {
+      const rows = [...document.querySelectorAll('.holding-row')];
+      if (!rows.length) return;
+      const liveText = document.getElementById('liveText');
+      liveText.textContent = '更新中…';
+      await Promise.all(rows.map(async row => {
+        try {
+          const result = await fetch('{{ request.scope.get('root_path', '') }}/api/quote/' + encodeURIComponent(row.dataset.symbol)).then(r => r.json());
+          if (!result.ok || !result.data || !result.data.price) return;
+          const quote = result.data;
+          const price = Number(quote.price);
+          const change = Number(quote.change_pct || 0);
+          row.dataset.price = price;
+          row.querySelector('.live-price').textContent = money(price);
+          const changeEl = row.querySelector('.live-change');
+          const today = new Date().toISOString().slice(0, 10);
+          const previousCloseLabel = quote.is_previous_close || (quote.date && quote.date < today)
+            ? ` · ${quote.date}收盘`
+            : '';
+          changeEl.textContent = signedPercent(change) + previousCloseLabel;
+          changeEl.className = 'price-change live-change ' + (change >= 0 ? 'red' : 'green');
+          updateRow(row);
+        } catch (error) {}
+      }));
+      updateSummary();
+      const now = new Date();
+      liveText.textContent = `已更新 ${now.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'})}`;
+      if (showMessage) showToast('持仓行情已刷新');
+    }
+
+    function updateRow(row) {
+      const quantity = Number(row.dataset.quantity || 0);
+      const cost = Number(row.dataset.cost || 0);
+      const price = Number(row.dataset.price || 0);
+      const marketValue = quantity * price;
+      const costValue = quantity * cost;
+      const pnl = marketValue - costValue;
+      const rate = costValue > 0 ? pnl / costValue * 100 : 0;
+      row.querySelector('.market-value').textContent = money(marketValue);
+      const pnlEl = row.querySelector('.pnl-main');
+      pnlEl.textContent = signedMoney(pnl);
+      pnlEl.className = 'pnl-main ' + (pnl > 0 ? 'red' : (pnl < 0 ? 'green' : ''));
+      row.querySelector('.pnl-rate').textContent = signedPercent(rate);
+    }
+
+    function updateSummary() {
+      const rows = [...document.querySelectorAll('.holding-row')];
+      const cash = {{ cash_balance or 0 }};
+      let marketTotal = 0;
+      let costTotal = 0;
+      rows.forEach(row => {
+        const quantity = Number(row.dataset.quantity || 0);
+        marketTotal += quantity * Number(row.dataset.price || 0);
+        costTotal += quantity * Number(row.dataset.cost || 0);
+      });
+      const pnl = marketTotal - costTotal;
+      const totalAsset = marketTotal + cash;
+      const position = totalAsset > 0 ? marketTotal / totalAsset * 100 : 0;
+      document.getElementById('summaryMarketValue').textContent = money(marketTotal);
+      const pnlEl = document.getElementById('summaryPnl');
+      pnlEl.textContent = signedMoney(pnl);
+      pnlEl.className = 'summary-value ' + (pnl > 0 ? 'red' : (pnl < 0 ? 'green' : ''));
+      document.getElementById('summaryPnlRate').textContent =
+        costTotal > 0 ? `相对成本 ${signedPercent(pnl / costTotal * 100)}` : '相对持仓成本';
+      document.getElementById('summaryPosition').textContent = position.toFixed(1) + '%';
+      rows.forEach(row => {
+        const value = Number(row.dataset.quantity || 0) * Number(row.dataset.price || 0);
+        const weight = totalAsset > 0 ? value / totalAsset * 100 : 0;
+        row.querySelector('.weight-value').textContent = weight.toFixed(1) + '%';
+        row.querySelector('.weight-fill').style.width = Math.min(weight, 100) + '%';
+      });
+    }
+
+    document.getElementById('refreshQuotes').addEventListener('click', () => refreshQuotes(true));
+    setInterval(() => refreshQuotes(false), 30000);
+    updateSummary();
+
+    const diagnosisPlaceholder = document.getElementById('diagnosisPlaceholder');
+    const diagnosisLoading = document.getElementById('diagnosisLoading');
+    const diagnosisResult = document.getElementById('diagnosisResult');
+    const runDiagnosisButton = document.getElementById('runDiagnosis');
+
+    function fillList(elementId, items) {
+      const element = document.getElementById(elementId);
+      element.innerHTML = '';
+      (items || []).forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        element.appendChild(li);
+      });
+    }
+
+    function renderDiagnosis(diagnosis) {
+      document.getElementById('diagRisk').textContent = diagnosis.risk_level || '--';
+      document.getElementById('diagHeadline').textContent = diagnosis.headline || '--';
+      document.getElementById('diagSource').textContent = '生成来源：' + (diagnosis.source || '慧投AI');
+      document.getElementById('diagStyle').textContent = diagnosis.style_view || '--';
+      document.getElementById('diagSuitability').textContent = diagnosis.suitability_view || '--';
+      document.getElementById('diagBehavior').textContent = diagnosis.behavior_view || '--';
+      document.getElementById('diagPnl').textContent = diagnosis.pnl_view || '--';
+      document.getElementById('diagMarket').textContent = diagnosis.market_view || '--';
+      document.getElementById('diagDisclaimer').textContent = diagnosis.disclaimer || '';
+      fillList('diagRisks', diagnosis.risks);
+      fillList('diagActions', diagnosis.actions);
+      fillList('diagTalkingPoints', diagnosis.talking_points);
+      fillList('diagFollowups', diagnosis.follow_ups);
+      diagnosisPlaceholder.style.display = 'none';
+      diagnosisLoading.classList.remove('show');
+      diagnosisResult.classList.add('show');
+    }
+
+    async function requestDiagnosis(question = '', awaitAi = false) {
+      diagnosisPlaceholder.style.display = 'none';
+      diagnosisResult.classList.remove('show');
+      diagnosisLoading.classList.add('show');
+      runDiagnosisButton.disabled = true;
+      runDiagnosisButton.textContent = '诊断生成中…';
+      try {
+        const quickResponse = await fetch('{{ request.scope.get('root_path', '') }}/portfolio/diagnosis/quick', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({question})
+        });
+        const quickResult = await quickResponse.json();
+        if (!quickResult.ok || !quickResult.diagnosis) throw new Error(quickResult.error || '诊断生成失败');
+        renderDiagnosis(quickResult.diagnosis);
+        document.getElementById('diagSource').textContent = '生成来源：实时持仓事实 · AI深度建议后台生成中';
+
+        const aiPromise = fetch('{{ request.scope.get('root_path', '') }}/portfolio/diagnosis', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({question})
+        }).then(async response => {
+          const result = await response.json();
+          if (!result.ok || !result.diagnosis) throw new Error(result.error || 'AI深度诊断生成失败');
+          if (result.diagnosis.source !== '慧投AI') {
+            document.getElementById('diagSource').textContent = '生成来源：实时持仓事实 · AI增强本次降级';
+            return quickResult.diagnosis;
+          }
+          renderDiagnosis(result.diagnosis);
+          return result.diagnosis;
+        });
+        if (awaitAi) return await aiPromise;
+        aiPromise.catch(error => {
+          console.warn('AI深度持仓诊断失败，保留规则诊断', error);
+          document.getElementById('diagSource').textContent = '生成来源：实时持仓事实 · AI增强暂不可用';
+        });
+        return quickResult.diagnosis;
+      } catch (error) {
+        diagnosisLoading.classList.remove('show');
+        diagnosisPlaceholder.style.display = 'flex';
+        diagnosisPlaceholder.textContent = error.message || '诊断服务暂时不可用，请稍后重试。';
+        throw error;
+      } finally {
+        runDiagnosisButton.disabled = false;
+        runDiagnosisButton.textContent = '刷新客户诊断';
+      }
+    }
+    runDiagnosisButton.addEventListener('click', () => requestDiagnosis().catch(() => {}));
+    setTimeout(() => requestDiagnosis().catch(() => {}), 350);
+
+    const aiRobot = document.getElementById('aiRobot');
+    const aiCard = document.getElementById('aiCard');
+    const aiMessages = document.getElementById('aiMessages');
+    const aiInput = document.getElementById('aiInput');
+    function addAiMessage(text, role) {
+      const message = document.createElement('div');
+      message.className = 'ai-message ' + role;
+      message.textContent = text;
+      aiMessages.appendChild(message);
+      aiMessages.scrollTop = aiMessages.scrollHeight;
+      return message;
+    }
+    async function askPortfolioAi(question) {
+      const value = (question || aiInput.value).trim();
+      if (!value) return;
+      addAiMessage(value, 'user');
+      aiInput.value = '';
+      const pending = addAiMessage('正在结合客户画像、适当性、实时持仓与市场主线分析…', 'assistant');
+      try {
+        const diagnosis = await requestDiagnosis(value, true);
+        const responseItems = value.includes('话术') ? diagnosis.talking_points : diagnosis.actions;
+        pending.textContent = [
+          diagnosis.headline,
+          '',
+          '适当性判断：' + (diagnosis.suitability_view || '--'),
+          '',
+          '市场判断：' + (diagnosis.market_view || '--'),
+          '',
+          value.includes('话术') ? '客户沟通参考：' : '建议：',
+          ...(responseItems || []).map((item, index) => `${index + 1}. ${item}`)
+        ].join('\n');
+      } catch (error) {
+        pending.textContent = error.message || '暂时无法生成回答，请稍后重试。';
+      }
+    }
+    aiRobot.addEventListener('click', () => aiCard.classList.toggle('show'));
+    document.getElementById('aiClose').addEventListener('click', () => aiCard.classList.remove('show'));
+    document.getElementById('aiSend').addEventListener('click', () => askPortfolioAi());
+    aiInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter') askPortfolioAi();
+    });
+    document.querySelectorAll('.quick-question').forEach(button => {
+      button.addEventListener('click', () => askPortfolioAi(button.textContent));
+    });
+  </script>
+</body>
+</html>

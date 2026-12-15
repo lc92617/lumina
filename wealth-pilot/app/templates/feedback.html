@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>💬 社区反馈 - StockPit</title>
+    <style>
+        :root {
+            --bg: #0f121d; /* 专业金融深蓝背景 */
+            --card: #1a1f2e; /* 卡片色 */
+            --border: #262d3d; /* 边框线 */
+            --text: #eef3ff;
+            --sub: #95a0b5; /* 次要文字色 */
+            --up: #e25656; /* 上涨红(A股) */
+            --down: #0aa36c; /* 下跌绿(A股) */
+            --accent: #2f63ff; /* 品牌蓝 */
+            --gold: #f2a130; /* 亮点金 */
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+            background: var(--bg); color: var(--text); min-height:100vh;
+            padding-bottom: 70px;
+        }
+        
+        .header { 
+            padding:18px 16px; background:linear-gradient(135deg, #1a2a3a 0%, #0f1923 100%);
+            border-bottom:1px solid var(--border);
+            text-align:center; position:relative;
+        }
+        .header h1 { font-size:1.3em; margin-bottom:4px; color:var(--text); }
+        .header .sub { font-size:0.8em; color:var(--sub); }
+        
+        .container { padding: 16px; }
+        
+        /* AI 总结卡片 */
+        .ai-card {
+            background: rgba(47, 99, 255, 0.05); border: 1px solid rgba(47, 99, 255, 0.3); 
+            border-radius: 12px; padding: 16px; margin-bottom: 20px; position:relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .ai-title {
+            font-size:1.05em; font-weight:600; color:var(--accent); margin-bottom:12px;
+            display:flex; justify-content:space-between; align-items:center;
+        }
+        .ai-overview {
+            font-size:0.9em; line-height:1.5; color:var(--text); margin-bottom:12px;
+            background:rgba(255,255,255,0.03); padding:10px; border-radius:8px;
+        }
+        .ai-directions {
+            list-style: none; padding-left: 0;
+        }
+        .ai-directions li {
+            position: relative; padding-left: 20px; margin-bottom: 8px; font-size: 0.85em; line-height: 1.5; color: var(--sub);
+        }
+        .ai-directions li::before {
+            content: "✨"; position: absolute; left: 0; top: 0px; font-size: 1.1em; line-height: 1;
+        }
+        .ai-updated {
+            font-size:0.7em; color:var(--sub); text-align:right; margin-top:10px; opacity:0.6;
+        }
+        
+        /* 留言墙区 */
+        .input-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+            padding: 16px; margin-bottom: 24px;
+        }
+        .form-control {
+            width: 100%; background: #0f1923; border: 1px solid var(--border);
+            border-radius: 8px; padding: 12px; color: var(--text); font-size: 0.9em;
+            font-family: inherit; resize: vertical; min-height:80px; margin-bottom:12px;
+        }
+        .form-control:focus { outline: none; border-color: var(--accent); }
+        .btn {
+            display: block; width: 100%; padding: 10px; border-radius: 8px;
+            border: none; background: var(--accent); color: #fff;
+            font-size: 0.95em; font-weight: 600; cursor: pointer; text-align: center;
+        }
+        
+        /* 留言列表 */
+        .feedback-item {
+            display:flex; gap:12px; margin-bottom:20px;
+        }
+        .fb-avatar {
+            width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #2f63ff, #8a2be2);
+            flex-shrink:0; display:flex; justify-content:center; align-items:center; font-size:1.1em; color:#fff;
+            font-weight:bold;
+        }
+        .fb-content {
+            flex:1; background:var(--card); border:1px solid var(--border); border-radius:12px; border-top-left-radius:0;
+            padding:12px;
+        }
+        .fb-header {
+            display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;
+        }
+        .fb-name { font-size:0.85em; font-weight:600; color:var(--text); }
+        .fb-time { font-size:0.75em; color:var(--sub); }
+        .fb-text { font-size:0.85em; line-height:1.5; color:var(--sub); white-space:pre-wrap; }
+
+        .tab-bar {
+            position:fixed; bottom:0; left:0; right:0; background:var(--card);
+            border-top:1px solid var(--border); display:flex; z-index:100;
+        }
+        .tab-item {
+            flex:1; text-align:center; padding:10px 0; color:var(--sub);
+            text-decoration:none; font-size:0.75em;
+        }
+        .tab-item.active { color: var(--accent); }
+        .tab-item .icon { display:block; font-size:1.3em; margin-bottom:2px; }
+        
+        .btn-outline-ai {
+            background: transparent; border: 1px solid var(--accent); color: var(--accent);
+            padding: 4px 10px; font-size: 0.75em; border-radius: 20px; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>💬 社区反馈墙</h1>
+        <div class="sub">倾听大家的声音，共同打磨更优秀的 StockPit</div>
+    </div>
+
+    <div class="container">
+        <!-- AI 总结置顶区 -->
+        <div class="ai-card">
+            <div class="ai-title">
+                <span>🤖 AI 核心改进方向提炼</span>
+                <button class="btn-outline-ai" onclick="summarizeFeedback()" id="btnSummarize">🔄 重新总结</button>
+            </div>
+            {% if ai_summary %}
+                <div class="ai-overview">
+                    <strong>总体评价：</strong>{{ ai_summary.overview }}
+                </div>
+                <ul class="ai-directions">
+                    {% for dir in ai_summary.directions %}
+                    <li>{{ dir }}</li>
+                    {% endfor %}
+                </ul>
+                <div class="ai-updated">最后更新: {{ ai_summary.updated_at }}</div>
+            {% else %}
+                <div style="font-size:0.85em; color:var(--sub); text-align:center; padding:10px;">
+                    暂无 AI 提炼的方向，快点击右上角生成吧！
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- 提交留言 -->
+        <div class="input-card">
+            <form action="{{ request.scope.get('root_path', '') }}/feedback/submit" method="post">
+                <textarea name="content" class="form-control" placeholder="你对 StockPit 有什么建议或吐槽？留下你的声音..." required></textarea>
+                <button type="submit" class="btn">🚀 提交建议</button>
+            </form>
+        </div>
+        
+        <!-- 留言列表 -->
+        <div style="font-size:1em; font-weight:600; color:var(--gold); margin-bottom:16px;">最新声音 ({{ feedbacks|length }})</div>
+        {% if feedbacks %}
+            {% for fb in feedbacks %}
+            <div class="feedback-item">
+                <div class="fb-avatar">{{ fb.user.nickname[0] if fb.user.nickname else '投' }}</div>
+                <div class="fb-content">
+                    <div class="fb-header">
+                        <span class="fb-name">{{ fb.user.nickname or '匿名投资者' }}</span>
+                        <span class="fb-time">{{ fb.created_at.strftime('%m-%d %H:%M') }}</span>
+                    </div>
+                    <div class="fb-text">{{ fb.content }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div style="text-align:center; color:var(--sub); padding:30px; font-size:0.9em;">
+                快来抢沙发，留下第一个宝贵建议吧！🛋️
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- 底部导航 (5个选项) -->
+    <div class="tab-bar">
+        <a href="{{ request.scope.get('root_path', '') }}/" class="tab-item"><span class="icon">📊</span>自选股</a>
+        <a href="{{ request.scope.get('root_path', '') }}/chat" class="tab-item"><span class="icon">🤖</span>AI投顾</a>
+        <a href="{{ request.scope.get('root_path', '') }}/strategy" class="tab-item"><span class="icon">📈</span>策略</a>
+        <a href="{{ request.scope.get('root_path', '') }}/feedback" class="tab-item active"><span class="icon">💬</span>社区</a>
+        <a href="{{ request.scope.get('root_path', '') }}/profile" class="tab-item"><span class="icon">👤</span>我的</a>
+    </div>
+
+    <script>
+        async function summarizeFeedback() {
+            const btn = document.getElementById('btnSummarize');
+            const originalText = btn.innerText;
+            btn.innerText = '⏳ AI正在提炼...';
+            btn.disabled = true;
+            
+            try {
+                const res = await fetch('{{ request.scope.get('root_path', '') }}/feedback/summarize', { method: 'POST' }).then(r => r.json());
+                if (res.ok) {
+                    window.location.reload();
+                } else {
+                    alert('总结失败: ' + (res.error || '未知错误'));
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                alert('网络请求失败');
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        }
+        
+        // 如果有成功参数
+        if (window.location.search.includes('success=1')) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+            // 这里可以做一些 UI 上的反馈
+        }
+    </script>
+</body>
+</html>

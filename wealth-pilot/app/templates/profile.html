@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>我的画像 - StockPit</title>
+    <!-- 引入 ECharts -->
+    <script src="{{ request.scope.get('root_path', '') }}/static/vendor/echarts-5.5.0.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f121d; /* 专业金融深蓝背景 */
+            --card: #1a1f2e; /* 卡片色 */
+            --border: #262d3d; /* 边框线 */
+            --text: #eef3ff;
+            --sub: #95a0b5; /* 次要文字色 */
+            --up: #e25656; /* 上涨红(A股) */
+            --down: #0aa36c; /* 下跌绿(A股) */
+            --accent: #2f63ff; /* 品牌蓝 */
+            --gold: #f2a130; /* 亮点金 */
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+            background: var(--bg); color: var(--text); min-height:100vh;
+            padding-bottom: 70px;
+        }
+        
+        .header { 
+            padding:18px 16px; background:linear-gradient(135deg, #1a2a3a 0%, #0f1923 100%);
+            border-bottom:1px solid var(--border);
+            display:flex; justify-content:space-between; align-items:center;
+        }
+        .header-left { display:flex; align-items:center; gap:12px; }
+        .avatar {
+            width:48px; height:48px; border-radius:50%; background:linear-gradient(135deg, var(--accent), #8a2be2);
+            display:flex; justify-content:center; align-items:center; font-size:1.5em; font-weight:bold;
+            color:#fff; box-shadow:0 4px 12px rgba(47,99,255,0.4);
+        }
+        .user-info h1 { font-size:1.2em; margin-bottom:4px; }
+        .user-info .sub { font-size:0.8em; color:var(--sub); }
+        
+        .container { padding: 16px; }
+        
+        .card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+            padding: 16px; margin-bottom: 16px; position:relative; overflow:hidden;
+        }
+        
+        .card-title {
+            font-size:1.05em; font-weight:600; margin-bottom:12px; color:var(--gold);
+            display:flex; align-items:center; gap:6px;
+        }
+        
+        .tags-container {
+            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+        }
+        .tag-badge {
+            background: rgba(242,161,48,0.15); color: var(--gold); border: 1px solid rgba(242,161,48,0.3);
+            padding: 4px 10px; border-radius: 20px; font-size: 0.8em; font-weight: 600;
+        }
+        
+        .summary-box {
+            background: rgba(47,99,255,0.05); border-left: 3px solid var(--accent);
+            padding: 12px; font-size: 0.9em; line-height: 1.5; color: var(--text);
+            margin-bottom: 16px; border-radius: 0 8px 8px 0;
+        }
+        
+        .suggestion-list {
+            list-style: none; padding-left: 0;
+        }
+        .suggestion-list li {
+            position: relative; padding-left: 20px; margin-bottom: 10px; font-size: 0.9em; line-height: 1.5; color: var(--sub);
+        }
+        .suggestion-list li::before {
+            content: "•"; position: absolute; left: 0; color: var(--accent); font-size: 1.5em; line-height: 1; top: -2px;
+        }
+        
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 0.85em; color: var(--sub); margin-bottom: 6px; }
+        .form-control {
+            width: 100%; background: #0f1923; border: 1px solid var(--border);
+            border-radius: 8px; padding: 10px; color: var(--text); font-size: 0.9em;
+        }
+        .form-control:focus { outline: none; border-color: var(--accent); }
+        
+        .btn {
+            display: block; width: 100%; padding: 12px; border-radius: 8px;
+            border: none; background: var(--accent); color: #000;
+            font-size: 1em; font-weight: 600; cursor: pointer; text-align: center;
+        }
+        .btn-outline {
+            background: transparent; border: 1px solid var(--accent); color: var(--accent);
+        }
+        .btn-ai {
+            background: linear-gradient(135deg, #2f63ff, #8a2be2); color: #fff;
+            box-shadow: 0 4px 15px rgba(138,43,226,0.3);
+        }
+        
+        .tab-bar {
+            position:fixed; bottom:0; left:0; right:0; background:var(--card);
+            border-top:1px solid var(--border); display:flex; z-index:100;
+        }
+        .tab-item {
+            flex:1; text-align:center; padding:10px 0; color:var(--sub);
+            text-decoration:none; font-size:0.75em;
+        }
+        .tab-item.active { color: var(--accent); }
+        .tab-item .icon { display:block; font-size:1.3em; margin-bottom:2px; }
+
+        .loading-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15,18,29,0.8); backdrop-filter: blur(5px);
+            display: none; justify-content: center; align-items: center; z-index: 999; flex-direction: column;
+        }
+        .spinner {
+            width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.1);
+            border-left-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 16px;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <div class="avatar">{{ user.nickname[0] if user.nickname else '投' }}</div>
+            <div class="user-info">
+                <h1>{{ user.nickname }}</h1>
+                <div class="sub">{{ user.username }}</div>
+            </div>
+        </div>
+        <div>
+            <a class="btn btn-outline" href="/wealth-advisor/" target="_top">返回工作台</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- 基础偏好设置 -->
+        <div class="card">
+            <div class="card-title">⚙️ 基础投资偏好</div>
+            <form action="{{ request.scope.get('root_path', '') }}/profile/update_pref" method="post">
+                <div style="display:flex; gap:12px;">
+                    <div class="form-group" style="flex:1;">
+                        <label>风险偏好</label>
+                        <select name="risk_preference" class="form-control">
+                            <option value="保守" {{ 'selected' if user.risk_preference == '保守' else '' }}>保守型</option>
+                            <option value="稳健" {{ 'selected' if user.risk_preference == '稳健' else '' }}>稳健型</option>
+                            <option value="进取" {{ 'selected' if user.risk_preference == '进取' else '' }}>进取型</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="flex:1;">
+                        <label>投资风格</label>
+                        <select name="invest_style" class="form-control">
+                            <option value="短线" {{ 'selected' if user.invest_style == '短线' else '' }}>超短线打板</option>
+                            <option value="波段" {{ 'selected' if user.invest_style == '波段' else '' }}>波段趋势</option>
+                            <option value="长线" {{ 'selected' if user.invest_style == '长线' else '' }}>价值长线</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-outline" style="padding:8px; font-size:0.9em; margin-top:8px;">💾 保存偏好</button>
+            </form>
+        </div>
+
+        <!-- AI 深度画像 -->
+        <div class="card" style="padding-bottom:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                <div class="card-title" style="margin:0;">🤖 AI 深度画像</div>
+                <button onclick="generateProfile()" class="btn btn-ai" style="width:auto; padding:6px 12px; font-size:0.8em; border-radius:20px;">🔄 重新生成画像</button>
+            </div>
+            
+            {% if profile %}
+                <div class="summary-box">
+                    <strong>AI 点评：</strong>{{ profile.summary }}
+                </div>
+                
+                {% if profile.tags %}
+                <div class="tags-container" style="margin-bottom:16px;">
+                    {% for tag in profile.tags %}
+                    <span class="tag-badge"># {{ tag }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                
+                <!-- 雷达图容器 -->
+                <div id="radarChart" style="width: 100%; height: 280px; margin: 0 auto;"></div>
+                
+                <div style="margin-top:16px;">
+                    <div style="font-size:0.9em; color:var(--text); margin-bottom:8px; font-weight:600;">📝 详细诊断</div>
+                    <p style="font-size:0.85em; color:var(--sub); line-height:1.6; margin-bottom:16px; white-space:pre-wrap;">{{ profile.analysis }}</p>
+                    
+                    <div style="font-size:0.9em; color:var(--text); margin-bottom:8px; font-weight:600;">💡 行动建议</div>
+                    <ul class="suggestion-list">
+                        {% for s in profile.suggestions %}
+                        <li>{{ s }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% else %}
+                <div style="text-align:center; padding:30px 10px; color:var(--sub);">
+                    <div style="font-size:3em; margin-bottom:16px; opacity:0.5;">🧬</div>
+                    <p style="font-size:0.9em; line-height:1.5;">您还没有生成过深度画像。<br>点击右上方按钮，让 AI 基于您的实盘资产和偏好，为您生成专属的量化雷达图与诊断报告。</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 底部导航 -->
+    <div class="tab-bar">
+        <a href="{{ request.scope.get('root_path', '') }}/" class="tab-item"><span class="icon">📊</span>自选股</a>
+        <a href="{{ request.scope.get('root_path', '') }}/chat" class="tab-item"><span class="icon">🤖</span>AI投顾</a>
+        <a href="{{ request.scope.get('root_path', '') }}/strategy" class="tab-item"><span class="icon">📈</span>策略</a>
+        <a href="{{ request.scope.get('root_path', '') }}/feedback" class="tab-item"><span class="icon">💬</span>社区</a>
+        <a href="{{ request.scope.get('root_path', '') }}/profile" class="tab-item active"><span class="icon">👤</span>我的</a>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div style="color:var(--text); font-weight:600; letter-spacing:1px;">AI 正在分析您的资产分布与特征...</div>
+        <div style="color:var(--sub); font-size:0.8em; margin-top:8px;">可能需要 5-10 秒，请稍候</div>
+    </div>
+
+    <script>
+        // 检查 URL 参数
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('success') === '1') {
+            window.history.replaceState({}, document.title, window.location.pathname);
+            // 这里可以加上一个小提示，比如用 toast
+        }
+
+        async function generateProfile() {
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            try {
+                const res = await fetch('{{ request.scope.get('root_path', '') }}/profile/generate', { method: 'POST' }).then(r => r.json());
+                if (res.ok) {
+                    window.location.reload();
+                } else {
+                    alert('生成失败: ' + (res.error || '未知错误'));
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                }
+            } catch (e) {
+                alert('网络请求失败');
+                document.getElementById('loadingOverlay').style.display = 'none';
+            }
+        }
+
+        {% if profile and profile.radar_scores %}
+        // 初始化 ECharts 雷达图
+        document.addEventListener('DOMContentLoaded', function() {
+            const chartDom = document.getElementById('radarChart');
+            const myChart = echarts.init(chartDom, 'dark');
+            const scores = {{ profile.radar_scores | tojson | safe }};
+            
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: { trigger: 'item' },
+                radar: {
+                    indicator: [
+                        { name: '风险承受', max: 100 },
+                        { name: '资产分散', max: 100 },
+                        { name: '成长倾向', max: 100 },
+                        { name: '行业集中', max: 100 },
+                        { name: '账户健康', max: 100 }
+                    ],
+                    shape: 'circle',
+                    splitNumber: 4,
+                    axisName: {
+                        color: 'rgba(238, 243, 255, 0.8)',
+                        fontSize: 11
+                    },
+                    splitLine: {
+                        lineStyle: {
+                            color: [
+                                'rgba(47, 99, 255, 0.1)', 'rgba(47, 99, 255, 0.2)',
+                                'rgba(47, 99, 255, 0.4)', 'rgba(47, 99, 255, 0.6)'
+                            ].reverse()
+                        }
+                    },
+                    splitArea: { show: false },
+                    axisLine: { lineStyle: { color: 'rgba(47, 99, 255, 0.5)' } }
+                },
+                series: [
+                    {
+                        name: '客户画像',
+                        type: 'radar',
+                        data: [
+                            {
+                                value: [
+                                    scores.risk_tolerance || 0,
+                                    scores.diversification || 0,
+                                    scores.value_vs_growth || 0,
+                                    scores.industry_focus || 0,
+                                    scores.health_score || 0
+                                ],
+                                name: '特征得分',
+                                symbol: 'none',
+                                lineStyle: { width: 2, color: '#f2a130' },
+                                areaStyle: { color: 'rgba(242, 161, 48, 0.3)' }
+                            }
+                        ]
+                    }
+                ]
+            };
+            myChart.setOption(option);
+        });
+        {% endif %}
+    </script>
+</body>
+</html>

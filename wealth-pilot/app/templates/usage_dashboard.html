@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使用统计 · 慧投AI</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#f4f7fb;color:#17263e;font:14px/1.55 system-ui,sans-serif}
+  header{background:#fff;border-bottom:1px solid #dce5f0} .shell{width:min(1200px,calc(100% - 32px));margin:auto}
+  header .shell{padding:16px 0;display:flex;justify-content:space-between;align-items:center}
+  a{color:#2458a6} h1{font-size:23px;margin:0} h2{font-size:16px;margin:0 0 12px}
+  main{padding:18px 0} .panel{background:white;border:1px solid #dce5f0;border-radius:10px;padding:16px;margin-bottom:14px}
+  form,nav,.filters,.cards,.pager{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+  label{display:grid;gap:4px;font-size:13px} input,select,button{font:inherit;padding:7px 9px;border:1px solid #a9bbd2;border-radius:5px;background:white;color:inherit}
+  button{background:#2458a6;color:white;border-color:#2458a6;cursor:pointer} nav{margin-bottom:12px}
+  nav a{padding:7px 10px;text-decoration:none;border-radius:5px} nav a[aria-current]{background:#e1ebfb;font-weight:700}
+  .cards>div{flex:1 1 130px;background:#f0f5fc;border-radius:7px;padding:12px} .cards strong{display:block;font-size:23px}
+  .scroll{overflow:auto} table{width:100%;border-collapse:collapse;white-space:nowrap}
+  td,th{padding:8px 9px;border-bottom:1px solid #e6edf5;text-align:left} th{color:#374f71;background:#f4f7fb}
+  .muted{color:#4c627f} .flag{color:#874c00;background:#fff0d6;padding:2px 6px;border-radius:4px}
+  .bad{color:#9f2b2b} .good{color:#176849} .pager{margin-top:12px} .timeline{margin-top:14px}
+  .pager a,.pager-control{padding:4px 8px;border:1px solid #a9bbd2;border-radius:5px}
+  .pager-control[aria-disabled="true"]{color:#4c627f;background:#f4f7fb}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px} @media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="shell"><h1>使用统计</h1><a href="{{ request.scope.get('root_path', '') }}/">返回工作台</a></div></header>
+<main class="shell">
+{% macro link(target, p=1, selected_session='') -%}
+?tab={{ target }}&amp;account={{ account|urlencode }}&amp;start={{ start }}&amp;end={{ end }}&amp;page={{ p }}{% if target == 'users' %}&amp;action={{ action|urlencode }}&amp;symbol={{ symbol|urlencode }}&amp;session={{ (selected_session or session_filter)|urlencode }}{% endif %}
+{%- if target in ['users', 'sessions'] %}&amp;per_page={{ page_size }}{% endif -%}
+{%- endmacro %}
+{% macro pager() %}
+<div class="pager" role="navigation" aria-label="记录分页">
+  <span>共 {{ total }} 条{% if total %}，显示第 {{ offset + 1 }}–{{ offset + rows|length }} 条{% endif %} · 第 {{ page }} / {{ page_count }} 页</span>
+  {% if page > 1 %}
+  <a href="{{ link(tab, 1) }}#usage-records">首页</a>
+  <a href="{{ link(tab, page-1) }}#usage-records">上一页</a>
+  {% else %}
+  <span class="pager-control" aria-disabled="true">首页</span>
+  <span class="pager-control" aria-disabled="true">上一页</span>
+  {% endif %}
+  {% if page < page_count %}
+  <a href="{{ link(tab, page+1) }}#usage-records">下一页</a>
+  <a href="{{ link(tab, page_count) }}#usage-records">末页</a>
+  {% else %}
+  <span class="pager-control" aria-disabled="true">下一页</span>
+  <span class="pager-control" aria-disabled="true">末页</span>
+  {% endif %}
+</div>
+{% endmacro %}
+{% macro stamp(value) -%}{{ local_time(value).strftime('%m-%d %H:%M:%S') if value else '—' }}{%- endmacro %}
+{% macro feature_link(key, day='') -%}
+?tab=features&amp;account={{ account|urlencode }}&amp;start={{ start }}&amp;end={{ end }}&amp;feature={{ key }}{% if day %}&amp;feature_day={{ day }}{% endif %}#feature-users
+{%- endmacro %}
+<form class="panel" method="get">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <label>账号<input name="account" list="accounts" value="{{ account }}" placeholder="全部账号" maxlength="120"></label>
+  <datalist id="accounts">{% for name in accounts %}<option value="{{ name }}">{% endfor %}</datalist>
+  <label>开始日期<input type="date" name="start" value="{{ start }}" max="{{ today }}"></label>
+  <label>结束日期<input type="date" name="end" value="{{ end }}" max="{{ today }}"></label>
+  {% if tab == 'users' %}
+  <label>功能<select name="action"><option value="">全部</option>{% for key, label in labels.items() if key != 'login' %}<option value="{{ key }}" {% if action == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>股票代码<input name="symbol" value="{{ symbol }}" placeholder="例如 600519.SH"></label>
+  <label>会话编号<input name="session" value="{{ session_filter }}" maxlength="32"></label>
+  {% endif %}
+  {% if tab in ['users','sessions'] %}
+  <label>每页条数<select name="per_page">{% for size in [20, 50, 100] %}<option value="{{ size }}" {% if size == page_size %}selected{% endif %}>{{ size }} 条</option>{% endfor %}</select></label>
+  {% endif %}
+  <button>查询</button>
+  <a href="?tab={{ tab }}&amp;account={{ account|urlencode }}">最近 7 天</a>
+  <a href="?tab={{ tab }}&amp;account={{ account|urlencode }}&amp;start={{ days_30 }}&amp;end={{ today }}">最近 30 天</a>
+</form>
+<nav aria-label="统计页签">{% for key, title in tabs.items() %}<a href="{{ link(key) }}" {% if tab == key %}aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}</nav>
+{% if tab == 'overview' or tab == 'users' %}
+<div class="panel cards">
+  <div>活跃账号<strong>{{ stats.active_users }}</strong></div>
+  <div>报告访问<strong>{{ stats.reports }}</strong></div>
+  <div>浏览个股<strong>{{ stats.stock_count }}</strong></div>
+  <div>登录成功<strong>{{ login_counts.get('success', 0) }}</strong></div>
+  <div>近期活跃会话<strong>{{ stats.active_sessions }}</strong></div>
+  {% if account %}<div>范围内最后活跃<strong>{{ stamp(stats.latest.get(account)) }}</strong></div>{% endif %}
+</div>
+{% endif %}
+{% if tab == 'overview' %}
+<div class="grid">
+<section class="panel"><h2>每日活跃账号</h2><div class="scroll"><table><thead><tr><th>日期</th><th>活跃账号</th></tr></thead><tbody>
+{% for day in days|reverse %}<tr><td>{{ day }}</td><td>{{ stats.days.get(day, [])|length }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<div>
+<section class="panel"><h2>热门个股</h2><div class="scroll"><table><thead><tr><th>股票</th><th>访问次数</th></tr></thead><tbody>
+{% for code, name, count in stats.stocks %}<tr><td>{{ name or '' }} {{ code }}</td><td>{{ count }}</td></tr>{% else %}<tr><td colspan="2">暂无报告访问</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="panel"><h2>功能使用排行</h2><div class="scroll"><table><thead><tr><th>功能</th><th>账号数</th><th>次数</th></tr></thead><tbody>
+{% for key, count in stats.action_counts.most_common() %}<tr><td>{{ labels[key] }}</td><td>{{ stats.action_users[key]|length }}</td><td>{{ count }}</td></tr>{% else %}<tr><td colspan="3">暂无使用记录</td></tr>{% endfor %}
+</tbody></table></div></section>
+</div></div>
+{% elif tab == 'features' %}
+{% if feature %}
+<section class="panel" id="feature-users">
+  <h2>{{ labels[feature] }} · 使用账号（{{ feature_users|length }}）</h2>
+  <p class="muted">{{ feature_day if feature_day else start ~ ' 至 ' ~ end }} · <a href="{{ link('features') }}">收起明细</a></p>
+  <div class="scroll"><table><thead><tr><th>账号</th><th>使用次数</th><th>最后使用时间</th><th>登录 IP</th></tr></thead><tbody>
+  {% for user_id, person, count, last_seen in feature_users %}
+  <tr><td><a href="?tab=users&amp;account={{ person|urlencode }}&amp;action={{ feature }}&amp;start={{ feature_day or start }}&amp;end={{ feature_day or end }}">{{ person }}</a></td><td>{{ count }}</td><td>{{ stamp(last_seen) }}</td><td>{{ feature_ips.get(user_id, [])|join('、') or '—' }}</td></tr>
+  {% else %}<tr><td colspan="4">所选范围内暂无使用记录</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+<section class="panel"><h2>功能使用详情</h2><div class="scroll"><table><thead><tr><th>功能</th><th>账号数</th><th>次数</th><th>成功</th><th>失败</th><th>中断</th><th>成功率</th><th>成功耗时中位数</th></tr></thead><tbody>
+{% for key, count in stats.action_counts.most_common() %}
+{% set results = stats.outcomes[key] %}{% set times = stats.durations[key]|sort %}
+<tr><td>{{ labels[key] }}</td><td><a href="{{ feature_link(key) }}" aria-label="查看{{ labels[key] }}的使用账号">{{ stats.action_users[key]|length }}</a></td><td>{{ count }}</td><td>{{ results.success if results else '—' }}</td><td>{{ results.failed if results else '—' }}</td><td>{{ results.interrupted if results else '—' }}</td><td>{{ '%0.1f%%'|format(100 * results.success / (results.values()|sum)) if results else '—' }}</td><td>{% if times %}{{ '%0.2f 秒'|format((times[(times|length - 1)//2] + times[times|length//2])/2000) }}{% else %}—{% endif %}</td></tr>
+{% else %}<tr><td colspan="8">暂无功能使用记录</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="panel"><h2>个股报告使用路径</h2><div class="cards">
+{% for label in ['打开个股报告','随后查看券商研报','随后使用个股 AI'] %}<div>{{ label }}<strong>{{ stats.funnel[loop.index0] }}</strong></div>{% endfor %}
+</div><p class="muted">以同一份报告的单次访问为单位，按事件顺序累计。</p></section>
+<section class="panel"><h2>每日功能用量</h2><div class="scroll"><table><thead><tr><th>日期</th><th>功能</th><th>账号数</th><th>次数</th></tr></thead><tbody>
+{% for day in days|reverse %}{% for key in stats.action_counts if (key, day) in stats.action_days %}
+<tr><td>{{ day }}</td><td>{{ labels[key] }}</td><td><a href="{{ feature_link(key, day) }}" aria-label="查看 {{ day }} 使用{{ labels[key] }}的账号">{{ stats.action_day_users[(key, day)]|length }}</a></td><td>{{ stats.action_days[(key, day)] }}</td></tr>
+{% endfor %}{% else %}<tr><td colspan="4">暂无记录</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% elif tab == 'sessions' %}
+<section class="panel"><h2>最近 15 分钟活跃会话</h2>
+<p class="muted">同一账号有两个或以上独立会话在此期间有活动时，标记为多会话活跃。IP 和设备是辅助线索。</p>
+<div class="scroll"><table><thead><tr><th>账号</th><th>会话</th><th>开始</th><th>最近活跃</th><th>IP</th><th>设备</th><th>状态</th></tr></thead><tbody>
+{% for s in stats.sessions if s.active %}<tr><td>{{ s.account }}</td><td><a href="?tab=users&amp;account={{ s.account|urlencode }}&amp;session={{ s.id }}&amp;start={{ start }}&amp;end={{ end }}">{{ s.id[:8] }}</a></td><td>{{ stamp(s.login) }}</td><td>{{ stamp(s.last) }}</td><td>{{ s.ip or '—' }}</td><td>{{ s.device or '—' }}</td><td>{% if s.overlap %}<span class="flag">多会话活跃</span>{% else %}活跃{% endif %}</td></tr>{% else %}<tr><td colspan="7">暂无活跃会话</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endif %}
+{% if tab in ['users','sessions'] %}
+<section class="panel timeline" id="usage-records"><h2>{{ '登录记录' if tab == 'sessions' else '访问和操作记录' }}</h2>
+{% if tab == 'sessions' %}<p class="muted">登录成功 {{ login_counts.get('success', 0) }} 次，失败 {{ login_counts.get('failed', 0) }} 次。</p>{% endif %}
+{{ pager() }}
+<div class="scroll"><table><thead><tr><th>北京时间</th><th>账号</th><th>会话</th>{% if tab == 'sessions' %}<th>结果</th><th>来源 IP</th><th>设备</th><th>最后活跃</th>{% else %}<th>IP</th><th>操作</th><th>股票</th><th>栏目</th><th>结果</th><th>耗时</th>{% endif %}</tr></thead>
+<tbody>{% for row in rows %}
+<tr><td>{{ stamp(row.occurred_at) }}</td><td><a href="?tab=users&amp;account={{ row.account|urlencode }}&amp;start={{ start }}&amp;end={{ end }}">{{ row.account }}</a></td><td>{% if row.session_id %}<a title="{{ row.session_id }}" href="?tab=users&amp;account={{ row.account|urlencode }}&amp;session={{ row.session_id }}&amp;start={{ start }}&amp;end={{ end }}">{{ row.session_id[:8] }}</a>{% else %}—{% endif %}</td>
+{% if tab == 'sessions' %}
+<td class="{{ 'good' if row.result == 'success' else 'bad' }}">{{ operations.get(row.result, '—') }}</td><td>{{ row.ip or '—' }}</td><td>{{ row.device or '—' }}</td><td>{{ stamp(session_last.get(row.session_id)) }}</td>
+{% else %}
+{% set login_ip = historical_ips.get((row.owner_key, row.session_id)) %}
+<td>{% if row.ip %}{{ row.ip }}{% elif login_ip %}{{ login_ip }} <span class="muted">（登录）</span>{% else %}—{% endif %}</td>
+<td>{{ labels.get(row.action, row.action) }}</td><td>{{ row.stock_name or '' }} {{ row.symbol or '—' }}</td><td>{{ sections.get(row.section, '—') }}</td><td>{{ operations.get(row.result, '—') }}</td><td>{{ '%0.2f 秒'|format(row.duration_ms/1000) if row.duration_ms is not none else '—' }}</td>
+{% endif %}</tr>
+{% else %}<tr><td colspan="{{ 7 if tab == 'sessions' else 9 }}">所选范围内暂无记录</td></tr>{% endfor %}</tbody></table></div>
+{{ pager() }}
+</section>
+{% endif %}
+<p class="muted">按北京时间统计，记录保留 90 天。</p>
+</main>
+</body></html>

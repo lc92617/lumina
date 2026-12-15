@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>诊断详情 — {{ diag.symbol }}</title>
+    <script src="{{ request.scope.get('root_path', '') }}/static/vendor/echarts-5.5.0.min.js"></script>
+    <link rel="stylesheet" href="{{ request.scope.get('root_path', '') }}/static/vendor/vant-4.9.21.css"/>
+    <style>
+        :root {
+            --bg: #0f121d; /* 专业金融深蓝背景 */
+            --card: #1a1f2e; /* 卡片色 */
+            --border: #262d3d; /* 边框线 */
+            --text: #eef3ff;
+            --sub: #95a0b5; /* 次要文字色 */
+            --up: #e25656; /* 上涨红(A股) */
+            --down: #0aa36c; /* 下跌绿(A股) */
+            --accent: #2f63ff; /* 品牌蓝 */
+            --gold: #f2a130; /* 亮点金 */
+            --orange: #f2a130;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+            background: var(--bg); color: var(--text); min-height:100vh;
+            padding-bottom: 40px;
+        }
+        .nav { 
+            padding:14px 16px; background:var(--card); border-bottom:1px solid var(--border);
+            display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:100;
+        }
+        .nav a { color:var(--accent); text-decoration:none; font-size:0.9em; }
+        .nav .title { font-weight:600; }
+
+        .container { padding:12px 16px; }
+
+        /* 综合评分卡 */
+        .score-card {
+            background: linear-gradient(135deg, #1a3a5c 0%, #1a2736 100%);
+            border:1px solid var(--border); border-radius:14px; padding:20px;
+            margin-bottom:14px; text-align:center; position:relative; overflow:hidden;
+        }
+        .total-score { font-size:3em; font-weight:800; color:var(--gold); line-height:1; }
+        .total-label { font-size:0.8em; color:var(--sub); margin-top:4px; }
+        .three-scores { display:flex; gap:12px; margin-top:14px; }
+        .three-scores .item { flex:1; text-align:center; }
+        .three-scores .item .val { font-size:1.4em; font-weight:700; }
+        .three-scores .item .lbl { font-size:0.7em; color:var(--sub); margin-top:2px; }
+        .suggestion { 
+            margin-top:14px; padding:10px; border-radius:8px;
+            background: rgba(79,195,247,0.1); font-size:0.9em; color:var(--accent);
+        }
+
+        /* 大师详情卡片 */
+        .master-card {
+            background:var(--card); border:1px solid var(--border); border-radius:12px;
+            padding:16px; margin-bottom:12px;
+        }
+        .master-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+        .master-name { font-weight:600; font-size:0.95em; }
+        .master-score { font-size:1.3em; font-weight:700; }
+        .master-label { font-size:0.8em; color:var(--sub); }
+
+        .info-list { margin-top:8px; }
+        .info-item { 
+            display:flex; justify-content:space-between; padding:4px 0;
+            font-size:0.78em; border-bottom:1px solid rgba(255,255,255,0.03);
+        }
+        .info-item .key { color:var(--sub); }
+        .info-item .val { font-weight:500; }
+
+        /* 子评分条 */
+        .sub-score-row { display:flex; align-items:center; margin-bottom:6px; }
+        .sub-score-row .name { width:90px; font-size:0.78em; color:var(--sub); }
+        .sub-score-row .bar-wrap { flex:1; height:6px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden; }
+        .sub-score-row .bar { height:100%; border-radius:3px; transition:width 0.5s; }
+        .sub-score-row .val { width:36px; text-align:right; font-size:0.78em; font-weight:600; }
+
+        /* 风险列表 */
+        .risk-item { 
+            padding:8px 10px; margin-bottom:6px; border-radius:6px;
+            font-size:0.8em; background:rgba(255,255,255,0.03);
+        }
+
+        /* 图表容器 */
+        .chart-box {
+            background:var(--card); border:1px solid var(--border); border-radius:12px;
+            padding:8px; margin-bottom:12px; min-height:200px;
+        }
+        .chart-box .chart-title { font-size:0.85em; color:var(--sub); padding:4px 8px; }
+        .chart { width:100%; height:420px; }
+        .indicator-switch { display:flex; gap:6px; margin:6px 0; justify-content:center; }
+        .indicator-switch button {
+            padding:3px 12px; border:1px solid var(--border); border-radius:4px;
+            background:var(--card); color:var(--sub); font-size:0.75em; cursor:pointer;
+        }
+        .indicator-switch button.active { background:#1a3a5c; color:var(--accent); }
+
+        /* 加载动画 */
+        .spin {
+            display:inline-block; width:14px; height:14px; border:2px solid var(--border);
+            border-top-color:var(--accent); border-radius:50%; animation: rotation 0.8s linear infinite;
+            vertical-align: middle; margin-right:6px;
+        }
+        @keyframes rotation { to { transform: rotate(360deg); } }
+
+        .back-btn {
+            display:block; text-align:center; padding:12px; margin:16px;
+            background:var(--card); border:1px solid var(--border); border-radius:10px;
+            color:var(--accent); text-decoration:none; font-size:0.9em;
+        }
+        
+        details summary { cursor:pointer; font-size:0.78em; color:var(--sub); padding:4px 0; outline:none; }
+        .reason-box { margin-top:8px; font-size:0.78em; color:var(--sub); line-height:1.6; }
+        .reason-item { margin-bottom:4px; }
+        .reason-item span { color:var(--accent); margin-right:4px; }
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="{{ request.scope.get('root_path', '') }}/">← 返回</a>
+        <span class="title">{{ diag.symbol }} 诊断报告</span>
+    </div>
+
+    <div class="container">
+        <!-- 综合评分卡 -->
+        <div class="score-card">
+            <div class="total-score" id="total-score">{{ "%.0f"|format(diag.total_score) if diag.total_score else '--' }}</div>
+            <div class="total-label">综合评分 <span id="calc-status">{% if needs_calc %}· 诊断中...{% endif %}</span></div>
+            <div class="three-scores">
+                <div class="item">
+                    <div class="val" id="tech-score-val" style="color:var(--accent)">{{ "%.0f"|format(diag.tech_score) if diag.tech_score else '--' }}</div>
+                    <div class="lbl">技术面</div>
+                </div>
+                <div class="item">
+                    <div class="val" id="fund-score-val" style="color:var(--up)">{{ "%.0f"|format(diag.fund_score) if diag.fund_score else '--' }}</div>
+                    <div class="lbl">基本面</div>
+                </div>
+                <div class="item">
+                    <div class="val" id="risk-score-val" style="color:var(--orange)">{{ "%.0f"|format(diag.risk_score) if diag.risk_score else '--' }}</div>
+                    <div class="lbl">风险识别</div>
+                </div>
+            </div>
+            <div class="suggestion" id="suggestion">{% if diag.suggestion %}💡 {{ diag.suggestion }}{% else %}正在生成诊断建议...{% endif %}</div>
+        </div>
+
+        <!-- 实时资讯区 (先行显示，可折叠) -->
+        <div class="master-card" id="news-section">
+            <details>
+                <summary class="master-header" style="display:flex; justify-content:space-between; list-style:none;">
+                    <div class="master-name">🗞 实时资讯</div>
+                    <div class="master-label" id="news-status">数据加载中...</div>
+                </summary>
+                <div id="news-content" style="margin-top:8px;"></div>
+            </details>
+        </div>
+
+        <!-- 技术面 -->
+        <div class="master-card" id="tech-card">
+            <div class="master-header">
+                <div>
+                    <div class="master-name">📈 技术面诊断</div>
+                    <div class="master-label" id="tech-label">{{ diag.tech_label or '数据计算中...' }}</div>
+                </div>
+                <div class="master-score" id="tech-score-main" style="color:var(--accent)">{{ "%.0f"|format(diag.tech_score) if diag.tech_score else '--' }}</div>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:8px;" id="tech-summary">
+                <div style="flex:1; background:rgba(79,195,247,0.06); border-radius:8px; padding:10px; text-align:center;">
+                    <div style="font-size:0.7em; color:var(--sub);">📐 趋势</div>
+                    <div class="val" style="font-size:1.1em; font-weight:700; color:var(--accent);">{{ "%.0f"|format(diag.trend_score) if diag.trend_score else '--' }}</div>
+                </div>
+                <div style="flex:1; background:rgba(79,195,247,0.06); border-radius:8px; padding:10px; text-align:center;">
+                    <div style="font-size:0.7em; color:var(--sub);">📍 位置</div>
+                    <div class="val" style="font-size:1.1em; font-weight:700; color:var(--accent);">{{ "%.0f"|format(diag.position_score) if diag.position_score else '--' }}</div>
+                </div>
+                <div style="flex:1; background:rgba(79,195,247,0.06); border-radius:8px; padding:10px; text-align:center;">
+                    <div style="font-size:0.7em; color:var(--sub);">⚡ 势能</div>
+                    <div class="val" style="font-size:1.1em; font-weight:700; color:var(--accent);">{{ "%.0f"|format(diag.momentum_score) if diag.momentum_score else '--' }}</div>
+                </div>
+            </div>
+            <div id="tech-details" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- 基本面 -->
+        <div class="master-card" id="fund-card">
+            <div class="master-header">
+                <div>
+                    <div class="master-name">📊 基本面诊断</div>
+                    <div class="master-label" id="fund-label">{{ diag.fund_label or '数据获取中...' }}</div>
+                </div>
+                <div class="master-score" id="fund-score-main" style="color:var(--up)">{{ "%.0f"|format(diag.fund_score) if diag.fund_score else '--' }}</div>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:8px;" id="fund-summary">
+                <div style="flex:1; background:rgba(0,184,148,0.06); border-radius:8px; padding:10px; text-align:center;">
+                    <div style="font-size:0.7em; color:var(--sub);">🏭 行业</div>
+                    <div class="val" style="font-size:1.1em; font-weight:700; color:var(--up);">{{ "%.0f"|format(diag.industry_score) if diag.industry_score else '--' }}</div>
+                </div>
+                <div style="flex:1; background:rgba(0,184,148,0.06); border-radius:8px; padding:10px; text-align:center;">
+                    <div style="font-size:0.7em; color:var(--sub);">💰 估值</div>
+                    <div class="val" style="font-size:1.1em; font-weight:700; color:var(--up);">{{ "%.0f"|format(diag.valuation_score) if diag.valuation_score else '--' }}</div>
+                </div>
+                <div style="flex:1; background:rgba(0,184,148,0.06); border-radius:8px; padding:10px; text-align:center;">
+                    <div style="font-size:0.7em; color:var(--sub);">📈 成长</div>
+                    <div class="val" style="font-size:1.1em; font-weight:700; color:var(--up);">{{ "%.0f"|format(diag.growth_score) if diag.growth_score else '--' }}</div>
+                </div>
+            </div>
+            <div id="fund-reasons" class="reason-box"></div>
+        </div>
+
+        <!-- 风险识别 -->
+        <div class="master-card" id="risk-card">
+            <div class="master-header">
+                <div>
+                    <div class="master-name">🛡 风险识别</div>
+                    <div class="master-label" id="risk-label">{{ diag.risk_label or '风险扫描中...' }}</div>
+                </div>
+                <div class="master-score" id="risk-score-main" style="color:var(--orange)">{{ "%.0f"|format(diag.risk_score) if diag.risk_score else '--' }}</div>
+            </div>
+            <div id="llm-summary-box">
+                <div style="margin-bottom:8px; padding:10px 12px; background:rgba(255,213,79,0.03); border:1px dashed var(--border); border-radius:6px; text-align:center;">
+                    <div style="font-size:0.8em; color:var(--sub);">
+                        <span class="spin"></span> <span id="llm-status">AI 风控总结等待数据中...</span>
+                    </div>
+                </div>
+            </div>
+            <div id="risk-details"></div>
+        </div>
+
+        <!-- K线图 -->
+        <div class="chart-box">
+            <div class="chart-title">📉 K线图 (ECharts)</div>
+            <div class="chart" id="kline-chart"></div>
+            <div id="indicator-btns"></div>
+        </div>
+    </div>
+
+    <a href="{{ request.scope.get('root_path', '') }}/" class="back-btn">← 返回自选股池</a>
+
+    <script>
+    var symbol = '{{ diag.symbol }}';
+    var needsCalc = {{ 'true' if needs_calc else 'false' }};
+    var chartRawData = {{ detail.get('chart_data', []) | tojson }};
+    var isETF = {{ ('ETF' in diag.symbol.upper() or 'ETF' in (diag.symbol|string).upper()) | lower }};
+    var priceDecimals = isETF ? 3 : 2;
+
+    // --- 工具函数 ---
+    function sma(arr, n) { var result = new Array(arr.length).fill(null); var sum = 0; for (var i = 0; i < arr.length; i++) { sum += arr[i]; if (i >= n) sum -= arr[i - n]; if (i >= n - 1) result[i] = sum / n; } return result; }
+    function ema(arr, n) { var result = new Array(arr.length).fill(null); var k = 2 / (n + 1); result[0] = arr[0]; for (var i = 1; i < arr.length; i++) { result[i] = arr[i] * k + result[i - 1] * (1 - k); } return result; }
+    function macdData(closes) { var ema12 = ema(closes, 12), ema26 = ema(closes, 26); var dif = [], dea = [], macd = []; for (var i = 0; i < closes.length; i++) { if (ema12[i] == null || ema26[i] == null) { dif.push(null); dea.push(null); macd.push(null); continue; } dif.push(ema12[i] - ema26[i]); if (i === 0) { dea.push(dif[i]); macd.push(null); } else { dea.push(dea[i-1] * (8/9) + dif[i] * (1/9)); macd.push((dif[i] - dea[i]) * 2); } } return { dif, dea, macd }; }
+    function rsiData(closes, n=14) { var result = new Array(closes.length).fill(null); if (closes.length <= n) return result; var gains = 0, losses = 0; for (var i = 1; i <= n; i++) { var d = closes[i] - closes[i-1]; if (d > 0) gains += d; else losses -= d; } var avgGain = gains / n, avgLoss = losses / n; result[n] = 100 - 100 / (1 + avgGain / (avgLoss || 1e-9)); for (var i = n + 1; i < closes.length; i++) { var d = closes[i] - closes[i-1]; avgGain = (avgGain * 13 + (d > 0 ? d : 0)) / 14; avgLoss = (avgLoss * 13 + (d < 0 ? -d : 0)) / 14; result[i] = 100 - 100 / (1 + avgGain / (avgLoss || 1e-9)); } return result; }
+    function kdjData(highs, lows, closes, n=9) { var K = new Array(closes.length).fill(50), D = new Array(closes.length).fill(50), J = new Array(closes.length).fill(50); for (var i = n - 1; i < closes.length; i++) { var hh = Math.max.apply(null, highs.slice(i - n + 1, i + 1)), ll = Math.min.apply(null, lows.slice(i - n + 1, i + 1)); var rsv = ((closes[i] - ll) / (hh - ll || 1)) * 100; K[i] = K[i-1] * 2/3 + rsv * 1/3; D[i] = D[i-1] * 2/3 + K[i] * 1/3; J[i] = 3 * K[i] - 2 * D[i]; } return { K, D, J }; }
+    function bollData(closes, n=20, k=2) { var mid = sma(closes, n); var upper = new Array(closes.length).fill(null), lower = new Array(closes.length).fill(null); for (var i = n - 1; i < closes.length; i++) { var sum = 0; for (var j = i - n + 1; j <= i; j++) sum += Math.pow(closes[j] - mid[i], 2); var std = Math.sqrt(sum / n); upper[i] = mid[i] + k * std; lower[i] = mid[i] - k * std; } return { mid, upper, lower }; }
+
+    // --- ECharts ---
+    var klineChart = echarts.init(document.getElementById('kline-chart'), 'dark');
+    var currentIndicator = 'volume';
+    function renderKline(data) {
+        if (!data || data.length === 0) return;
+        var dates = data.map(r => r[0]), ohlc = data.map(r => [parseFloat(r[1]), parseFloat(r[2]), parseFloat(r[3]), parseFloat(r[4])]);
+        var closes = data.map(r => parseFloat(r[2])), highs = data.map(r => parseFloat(r[4])), lows = data.map(r => parseFloat(r[3])), volumes = data.map(r => parseFloat(r[5]) || 0);
+        var ma5 = sma(closes, 5), ma10 = sma(closes, 10), ma20 = sma(closes, 20), ma60 = sma(closes, 60), macd = macdData(closes), rsi = rsiData(closes, 14), kdj = kdjData(highs, lows, closes), boll = bollData(closes);
+        function getOption() {
+            var series = [ { name: 'K线', type: 'candlestick', data: ohlc, itemStyle: { color: '#e17055', color0: '#00b894', borderColor: '#e17055', borderColor0: '#00b894' } }, { name: 'MA5', type: 'line', data: ma5, smooth: true, lineStyle: { width: 1, color: '#f5f5f5' }, symbol: 'none' }, { name: 'MA10', type: 'line', data: ma10, smooth: true, lineStyle: { width: 1, color: '#ffd54f' }, symbol: 'none' }, { name: 'MA20', type: 'line', data: ma20, smooth: true, lineStyle: { width: 1, color: '#ff9800' }, symbol: 'none' }, { name: 'MA60', type: 'line', data: ma60, smooth: true, lineStyle: { width: 1, color: '#e91e63' }, symbol: 'none' }, { name: 'BOLL上', type: 'line', data: boll.upper, lineStyle: { width: 1, color: '#e17055', type: 'dashed' }, symbol: 'none' }, { name: 'BOLL下', type: 'line', data: boll.lower, lineStyle: { width: 1, color: '#00b894', type: 'dashed' }, symbol: 'none' } ];
+            var bottomSeries = [];
+            if (currentIndicator === 'volume') bottomSeries = [{ name: '成交量', type: 'bar', xAxisIndex: 1, yAxisIndex: 1, data: volumes.map((v, i) => ({ value: v, itemStyle: { color: closes[i] >= (i>0?closes[i-1]:closes[i]) ? '#e17055' : '#00b894' } })) }];
+            else if (currentIndicator === 'macd') bottomSeries = [ { name: 'DIF', type: 'line', xAxisIndex:1, yAxisIndex:1, data: macd.dif, lineStyle:{width:1,color:'#4fc3f7'}, symbol:'none' }, { name: 'DEA', type: 'line', xAxisIndex:1, yAxisIndex:1, data: macd.dea, lineStyle:{width:1,color:'#ff9800'}, symbol:'none' }, { name: 'MACD', type: 'bar', xAxisIndex:1, yAxisIndex:1, data: macd.macd.map(v => ({ value: v, itemStyle: { color: v >= 0 ? '#e17055' : '#00b894' } })) } ];
+            else if (currentIndicator === 'rsi') bottomSeries = [{ name: 'RSI14', type: 'line', xAxisIndex:1, yAxisIndex:1, data: rsi, lineStyle:{width:1,color:'#ce93d8'}, symbol:'none' }];
+            else if (currentIndicator === 'kdj') bottomSeries = [ { name: 'K', type: 'line', xAxisIndex:1, yAxisIndex:1, data: kdj.K, lineStyle:{width:1,color:'#4fc3f7'}, symbol:'none' }, { name: 'D', type: 'line', xAxisIndex:1, yAxisIndex:1, data: kdj.D, lineStyle:{width:1,color:'#ff9800'}, symbol:'none' }, { name: 'J', type: 'line', xAxisIndex:1, yAxisIndex:1, data: kdj.J, lineStyle:{width:1,color:'#ce93d8'}, symbol:'none' } ];
+            return {
+                backgroundColor: 'transparent',
+                animation: false,
+                tooltip: { 
+                    trigger: 'axis', 
+                    axisPointer: { type: 'cross' },
+                    formatter: function(params) {
+                        let res = params[0].name;
+                        params.forEach(p => {
+                            let val = p.value;
+                            if (Array.isArray(val)) val = val[1];
+                            if (val !== undefined && val !== null) {
+                                let displayVal = (typeof val === 'number') ? val.toFixed(priceDecimals) : val;
+                                res += `<br/><span style="display:inline-block;margin-right:4px;border-radius:10px;width:10px;height:10px;background-color:${p.color};"></span>${p.seriesName}: ${displayVal}`;
+                            }
+                        });
+                        return res;
+                    }
+                }, grid: [ { left:'8%', right:'4%', top:'5%', height:'55%' }, { left:'8%', right:'4%', top:'70%', height:'20%' } ], xAxis: [ { type:'category', data: dates, gridIndex: 0, axisLabel:{fontSize:9} }, { type:'category', data: dates, gridIndex: 1, axisLabel:{show:false} } ], yAxis: [ { scale:true, gridIndex: 0, axisLabel:{fontSize:9} }, { scale:true, gridIndex: 1, axisLabel:{fontSize:8}, splitLine:{show:false} } ], series: series.concat(bottomSeries), dataZoom: [{ type:'inside', xAxisIndex:[0,1] }, { type:'slider', xAxisIndex:[0,1], top:'92%', height:20 }] };
+        }
+        klineChart.setOption(getOption(), true);
+        var btnContainer = document.getElementById('indicator-btns');
+        btnContainer.innerHTML = ''; btnContainer.className = 'indicator-switch';
+        ['量能', 'MACD', 'RSI', 'KDJ'].forEach(name => {
+            var key = name === '量能' ? 'volume' : name.toLowerCase();
+            var btn = document.createElement('button'); btn.textContent = name; btn.className = key === currentIndicator ? 'active' : '';
+            btn.onclick = function() { currentIndicator = key; klineChart.setOption(getOption(), true); btnContainer.querySelectorAll('button').forEach(b => b.className = b.textContent === name ? 'active' : ''); };
+            btnContainer.appendChild(btn);
+        });
+    }
+
+    // --- 页面初始化与缓存处理 ---
+    document.addEventListener('DOMContentLoaded', function() {
+        if (chartRawData && chartRawData.length > 0) {
+            renderKline(chartRawData);
+        }
+        
+        // 如果是来自缓存且已有 LLM 总结，直接显示
+        const initialLLM = `{{ detail.get('llm_summary', '') | safe }}`;
+        if (initialLLM && initialLLM.length > 5) {
+            renderLLMSummary(initialLLM);
+        } else if (needsCalc) {
+            // 只有在需要计算时才启动轮询，或者缓存中确实没总结
+            // 但如果已经完成计算只是没总结，也需要 poll
+            pollLLM();
+        } else if (!needsCalc && (!initialLLM || initialLLM.length < 5)) {
+            // 已有基础数据但无总结，启动轮询
+            pollLLM();
+        }
+        
+        if (needsCalc) startAsyncDiagnosis();
+    });
+
+    function renderLLMSummary(summary) {
+        const box = document.getElementById('llm-summary-box');
+        if (!box) return;
+        box.innerHTML = `<div style="margin-bottom:8px; padding:10px 12px; background:rgba(255,213,79,0.06); border-left:3px solid var(--gold); border-radius:6px; font-size:0.85em; line-height:1.6; color:#e8d5a0;"><div style="font-size:0.75em; color:var(--gold); margin-bottom:4px; font-weight:600;">🧠 AI 风险扫描总结</div>${summary}</div>`;
+    }
+
+    async function startAsyncDiagnosis() {
+        try {
+            // 1. 技术面
+            const techRes = await fetch('{{ request.scope.get('root_path', '') }}/diagnosis/api/calc-tech/' + encodeURIComponent(symbol), {method:'POST'}).then(r => r.json());
+            if (techRes.ok) {
+                const d = techRes.data;
+                document.getElementById('tech-score-val').textContent = Math.round(d.tech_score);
+                document.getElementById('tech-score-main').textContent = Math.round(d.tech_score);
+                document.getElementById('tech-label').textContent = d.trend.label;
+                const summaryDivs = document.getElementById('tech-summary').querySelectorAll('.val');
+                summaryDivs[0].textContent = Math.round(d.trend.score);
+                summaryDivs[1].textContent = Math.round(d.position.score);
+                summaryDivs[2].textContent = Math.round(d.momentum.score);
+                let techHtml = '';
+                if (d.position.ict && (d.position.ict.support || d.position.ict.resistance)) {
+                    techHtml += '<div style="display:flex; gap:12px; font-size:0.78em; margin-bottom:8px;">';
+                    if (d.position.ict.support) techHtml += `<div style="flex:1; padding:6px 10px; background:rgba(0,184,148,0.06); border-radius:6px; border-left:2px solid var(--up);"><span style="color:var(--sub);">支撑</span><span style="float:right; font-weight:600; color:var(--up);">${d.position.ict.support.toFixed(priceDecimals)}</span></div>`;
+                    if (d.position.ict.resistance) techHtml += `<div style="flex:1; padding:6px 10px; background:rgba(225,112,85,0.06); border-radius:6px; border-left:2px solid var(--down);"><span style="color:var(--sub);">阻力</span><span style="float:right; font-weight:600; color:var(--down);">${d.position.ict.resistance.toFixed(priceDecimals)}</span></div>`;
+                    techHtml += '</div>';
+                }
+                if (d.trend.detail) {
+                    techHtml += '<details><summary>📋 趋势分析详情</summary><div class="info-list">';
+                    Object.values(d.trend.detail).forEach(v => { techHtml += `<div class="info-item"><span class="key">${v.label}</span><span class="val">${Math.round(v.score)}分</span></div>`; });
+                    techHtml += '</div></details>';
+                }
+                document.getElementById('tech-details').innerHTML = techHtml;
+                renderKline(d.chart_data);
+            }
+
+            // 2. 风险识别与资讯
+            const riskRes = await fetch('{{ request.scope.get('root_path', '') }}/diagnosis/api/calc-risk/' + encodeURIComponent(symbol), {method:'POST'}).then(r => r.json());
+            if (riskRes.ok) {
+                const d = riskRes.data;
+                const rd = d.risk.detail;
+                let newsHtml = '';
+                if (rd.official.items.length) {
+                    newsHtml += '<details style="margin-bottom:10px;"><summary style="font-size:0.8em;color:var(--gold);margin-bottom:4px;font-weight:600;display:list-item;">📌 重大公告与报告</summary>';
+                    rd.official.items.forEach(it => newsHtml += `<div class="risk-item">${it}</div>`);
+                    newsHtml += '</details>';
+                }
+                if (rd.stock_news.items.length) {
+                    newsHtml += '<details style="margin-bottom:10px;"><summary style="font-size:0.8em;color:var(--accent);margin-bottom:4px;font-weight:600;display:list-item;">📰 个股舆情新闻</summary>';
+                    rd.stock_news.items.forEach(it => newsHtml += `<div class="risk-item">${it}</div>`);
+                    newsHtml += '</details>';
+                }
+                if (rd.industry_news.items.length) {
+                    newsHtml += '<details> <summary style="font-size:0.8em;color:var(--sub);margin-bottom:4px;font-weight:600;display:list-item;">🏭 行业动态</summary>';
+                    rd.industry_news.items.forEach(it => newsHtml += `<div class="risk-item">${it}</div>`);
+                    newsHtml += '</details>';
+                }
+                document.getElementById('news-content').innerHTML = newsHtml;
+                document.getElementById('news-status').textContent = '实时更新';
+
+                document.getElementById('risk-score-val').textContent = Math.round(d.risk.score);
+                document.getElementById('risk-score-main').textContent = Math.round(d.risk.score);
+                document.getElementById('risk-label').textContent = d.risk.label;
+                let riskHtml = '<details style="margin-top:6px;"><summary>📋 风险扫描明细 (财务/合规)</summary><div style="margin-top:6px;">';
+                const items = [ {n:'🔍 财务扫描', s:rd.finance.score, items:rd.finance.items}, {n:'🚩 公告合规风险', s:rd.official.score} ];
+                items.forEach(it => {
+                    riskHtml += `<div class="sub-score-row"><span class="name">${it.n}</span><div class="bar-wrap"><div class="bar bar-orange" style="width:${it.s}%; background:var(--orange);"></div></div><span class="val">${Math.round(it.s)}</span></div>`;
+                    if (it.items) it.items.slice(0, 5).forEach(txt => riskHtml += `<div class="risk-item">${txt}</div>`);
+                });
+                if (d.risk.suggestions) {
+                    riskHtml += `<div style="margin-top:12px; padding:10px; background:rgba(240,160,80,0.06); border-radius:8px;"><div style="font-size:0.8em; color:var(--orange); font-weight:600; margin-bottom:6px;">💡 风险建议</div>`;
+                    d.risk.suggestions.forEach(s => riskHtml += `<div class="risk-item" style="background:transparent; padding:3px 0;">${s}</div>`);
+                    riskHtml += '</div>';
+                }
+                riskHtml += '</div></details>';
+                document.getElementById('risk-details').innerHTML = riskHtml;
+
+                document.getElementById('total-score').textContent = Math.round(d.total_score);
+                document.getElementById('suggestion').textContent = '💡 ' + d.suggestion;
+                document.getElementById('calc-status').textContent = '· 诊断完成';
+                pollLLM();
+            }
+
+            // 3. 基本面
+            const fundRes = await fetch('{{ request.scope.get('root_path', '') }}/diagnosis/api/calc-fund/' + encodeURIComponent(symbol), {method:'POST'}).then(r => r.json());
+            if (fundRes.ok) {
+                const d = fundRes.data;
+                document.getElementById('fund-score-val').textContent = Math.round(d.score);
+                document.getElementById('fund-score-main').textContent = Math.round(d.score);
+                document.getElementById('fund-label').textContent = d.label;
+                const summaryDivs = document.getElementById('fund-summary').querySelectorAll('.val');
+                summaryDivs[0].textContent = Math.round(d.detail.industry.score);
+                summaryDivs[1].textContent = Math.round(d.detail.valuation.score);
+                summaryDivs[2].textContent = Math.round(d.detail.growth.score);
+                let reasonHtml = '';
+                ['industry', 'valuation', 'growth'].forEach(key => { const dim = d.detail[key].detail || d.detail[key]; if (dim.理由) reasonHtml += `<div class="reason-item"><span>▸</span> ${dim.理由}</div>`; });
+                document.getElementById('fund-reasons').innerHTML = reasonHtml;
+            }
+        } catch (e) { console.error(e); }
+    }
+    function pollLLM() {
+        fetch('{{ request.scope.get('root_path', '') }}/diagnosis/api/complete-llm/' + encodeURIComponent(symbol), { method: 'POST' })
+            .then(r => r.json())
+            .then(res => {
+                if (res.ok && res.data && res.data.complete && res.data.llm_summary) {
+                    renderLLMSummary(res.data.llm_summary);
+                } else { setTimeout(pollLLM, 3000); }
+            });
+    }
+    window.onresize = function() { klineChart.resize(); };
+    </script>
+</body>
+</html>
