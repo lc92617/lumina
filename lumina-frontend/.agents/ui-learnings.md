@@ -122,3 +122,18 @@
 - Observation: 账号密码和 OAuth2 的用户信息加载时序不同，财富工作台还根据部署与角色权限开放 Tab。
 - Action: 登录完成后共用模块页，等待实时模块归属和工作台入口检查完成后再自动跳转。用原生按钮实现整张卡片的键盘操作。
 - Confidence: high
+
+## 2026-12-15 — 财富工作台 Vue 迁移
+- Observation: 智能体会在流式响应中返回会话 ID，用它作 Vue 组件 key 会在回答中途触发卸载。
+- Action: 每次新建或恢复会话时分配稳定的组件 key，单独更新服务端 ID。切换标签时释放请求，保留对应标签的消息与参数。
+- Confidence: high
+
+## 2026-12-15 — 财富工作台双版本入口
+- Observation: React 的静态资源和接口共享 Vite base，改动 base 会同时影响接口和嵌入报告地址。
+- Action: 单独代理 React 首页与原静态资源目录。登录回跳只允许明确的入口路径，保留标签和报告参数。
+- Confidence: high
+
+## 2026-12-15 — Wealth Pilot 原生报告
+- Observation: 财报同比、主营占比和 unit 为 ratio 的指标以小数返回，持仓涨跌和权重已是百分数。
+- Action: 仅对小数口径乘 100，表格和图表使用同一单位。行情缺失显示破折号并提示资产计算范围。
+- Confidence: high

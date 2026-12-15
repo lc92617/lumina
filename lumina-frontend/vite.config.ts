@@ -15,11 +15,20 @@ export default defineConfig({
     port: 3000,
     host: true,
     proxy: {
-      // 全部走 Gateway（完整链路验证）
+      // React 保留原 Vite base，仅代理独立入口、开发模块和热更新连接。
+      '^/wealth-advisor-react/?(?:[?]|$)': {
+        target: 'http://localhost:5173',
+        rewrite: path => path.replace(/^\/wealth-advisor-react\/?/, '/wealth-advisor/')
+      },
+      '^/wealth-advisor/(?:@|src/|node_modules/|assets/|favicon[.]svg|[?]token=)': {
+        target: 'http://localhost:5173',
+        ws: true
+      },
+
+      // 两个版本的业务接口都走 Gateway
       // Node http-proxy 与 Reactor Netty 默认有 "Data after Connection: close" 兼容问题，
       // 通过强制 keep-alive 请求头 + keep-alive agent 解决
       '/wealth-advisor/api': { target: 'http://localhost:8080' },
-      '/wealth-advisor': { target: 'http://localhost:5173' },
 
       '/api': {
         target: 'http://localhost:8080',

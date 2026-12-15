@@ -303,3 +303,20 @@ server: {
 ---
 
 **Lumina Frontend** - 让 AI Agent 管理更简单 🚀
+
+## 财富工作台双版本
+
+通过 Lumina 的同一域名访问。默认菜单及 `/wealth-advisor/` 打开 Vue，`/wealth-advisor-vue/` 也是 Vue 入口。直接打开 `/wealth-advisor-react/` 可使用原版。可在任一入口后添加相同查询参数（例如 `?tab=research`）对照页面。
+
+本地运行 Lumina 前端后，可在另一个终端进入 `../ai-wealth-advisor-agent/frontend` 执行 `npm run dev`，保持原版端口 5173。通过 Lumina 的 3000 端口访问两个版本，业务接口均通过 8080 端口的 Gateway。只用 Vue 时无需启动 React。
+
+生产环境通过 `docker-compose.wealth-advisor.yml` 中的 `wealth-advisor-frontend` 服务提供原版。Lumina 前端 Nginx 将 React 独立入口和 `/wealth-advisor/assets/` 转发给该服务，`/wealth-advisor/api/` 仍走 Gateway。
+
+### Wealth Pilot
+
+- Vue 持仓页使用 `/wealth-advisor/?tab=wealth-pilot`。传入 `pilotSymbol=600519.SH` 可直接打开持仓报告。
+- Vue 个股分析使用 `/wealth-advisor/?tab=stock-analysis&analysisSymbol=600519.SH`。
+- 原版使用 `/wealth-advisor-react/?tab=wealth-pilot`，仍需 React 服务。页面右上角的「打开原版」保留当前标签和股票参数。
+- 新版需先更新 Wealth Pilot 后端。Gateway 已覆盖 `/wealth-advisor/api/wealth-pilot/**`。两个版本共用账户和持仓数据，一个版本保存或删除后，刷新另一个版本即可看到变更。
+
+Vue 组件位于 `src/views/wealth-advisor/pilot/`，入口为 `src/views/wealth-advisor/Pilot.vue`，请求封装位于 `src/api/modules/pilot.ts`。

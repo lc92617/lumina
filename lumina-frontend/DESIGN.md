@@ -191,3 +191,13 @@ Easing: `cubic-bezier(0.4, 0, 0.2, 1)` for all transitions.
 - ❌ Use `var(--lumina-text-inverse)` for text on saturated brand/semantic backgrounds — use `--lumina-text-on-brand`（inverse 在暗色下变深色，丢对比度）
 - ❌ Use `var(--lumina-bg-secondary, #f5f7fa)` —— **该 token 不存在**，永远回退浅色。用 `--lumina-bg-elevated`
 - ❌ Hardcode `rgba(15,23,42,*)` / `rgba(51,65,85,*)`（slate 暗色）—— 暗色残留，用 `--lumina-bg-mask` / `--lumina-border-light`
+
+## 财富工作台
+
+`/wealth-advisor/` 使用独立全屏布局，沿用 Lumina 主题和认证。磨砂表面与 40px 网格只在工作台容器内生效。顶部导航最大宽度 1280px，场景卡片 448px，对话正文和输入区 856px。768px 及以下用下拉菜单切换功能。系统要求减少动态效果时，停用入场、平滑滚动和逐字播放，仍实时显示服务端增量。
+
+财富工作台默认入口和 `/wealth-advisor-vue/` 都使用 Vue。对照原版可直接打开 `/wealth-advisor-react/`。两个版本共享登录和接口，登录后按原入口与查询参数返回。菜单始终打开 Vue。
+
+## Wealth Pilot 原生页面
+
+Vue 工作台在同一全屏布局中展示客户持仓和个股报告。持仓页先展示客户与资产概览，再提供组合诊断和明细操作。明细表固定标的列，窄屏横向滑动。报告保留结论、基本面、财务、研报、技术、事件、评分与策略八个栏目，按需加载，单个栏目失败时保留行情和其他已加载的结果。图表使用 ECharts，原版链接在新标签页打开。

@@ -1,4 +1,6 @@
 export const WEALTH_ADVISOR_PATH = '/wealth-advisor/'
+export const WEALTH_VUE_PATH = '/wealth-advisor-vue/'
+export const WEALTH_REACT_PATH = '/wealth-advisor-react/'
 export const LOGIN_RETURN_KEY = 'lumina-login-return'
 export const MODULE_SELECTION_PATH = '/select-module'
 
@@ -21,13 +23,16 @@ export function wealthPilotDestination(value: unknown): string {
 
 export function loginDestination(value: unknown): string {
   const url = sameOriginPath(value)
-  if (url?.pathname === WEALTH_ADVISOR_PATH) return url.pathname + url.search + url.hash
-  if (url?.pathname === '/apps/wealth-advisor') return WEALTH_ADVISOR_PATH
-  if (url?.pathname === '/apps/wealth-pilot') return wealthPilotDestination(url.searchParams.get('next'))
+  if (!url) return '/'
+  for (const path of [WEALTH_ADVISOR_PATH, WEALTH_VUE_PATH, WEALTH_REACT_PATH]) {
+    if (url.pathname === path || url.pathname === path.slice(0, -1)) return path + url.search + url.hash
+  }
+  if (url.pathname === '/apps/wealth-advisor') return WEALTH_ADVISOR_PATH + url.search + url.hash
+  if (url.pathname === '/apps/wealth-pilot') return wealthPilotDestination(url.searchParams.get('next'))
   return '/'
 }
 
 export function enterWealthAdvisor(value: unknown): void {
   const destination = loginDestination(value)
-  window.location.replace(destination.startsWith(WEALTH_ADVISOR_PATH) ? destination : WEALTH_ADVISOR_PATH)
+  window.location.replace(destination === '/' ? WEALTH_ADVISOR_PATH : destination)
 }
