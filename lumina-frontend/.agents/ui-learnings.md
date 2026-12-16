@@ -152,3 +152,8 @@
 - Observation: 首屏 HTML 和路由分别设置浏览器标题。
 - Action: 在 HTML 用 %VITE_APP_TITLE%，在脚本用 import.meta.env.VITE_APP_TITLE，统一两个入口的显示名称。
 - Confidence: high
+
+## 2026-12-16 — 移除工作台原版链接
+- Observation: 个股原版链接通过 Teleport 挂载到工作台顶栏，持仓链接直接在工具栏渲染。
+- Action: 移除链接时同步清理挂载点、样式和地址计算。
+- Confidence: high

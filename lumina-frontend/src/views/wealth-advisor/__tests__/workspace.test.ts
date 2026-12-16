@@ -77,7 +77,7 @@ describe('财富工作台', () => {
     page.unmount()
   })
 
-  it('个股深链使用 JSON 报告且保留原版入口', async () => {
+  it('个股深链直接使用 Vue JSON 报告', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Pilot }] })
     await router.push('/?tab=stock-analysis&analysisSymbol=600519.sh')
     vi.stubGlobal('localStorage', { getItem: () => 'test' })
@@ -102,9 +102,7 @@ describe('财富工作台', () => {
         expect.objectContaining({ method: 'GET' }),
       )
       expect(page.find('iframe').exists()).toBe(false)
-      expect(page.get('a').attributes('href')).toBe(
-        '/wealth-advisor-react/?tab=stock-analysis&analysisSymbol=600519.sh',
-      )
+      expect(page.find('a[href^="/wealth-advisor-react"]').exists()).toBe(false)
     } finally {
       page.unmount()
     }
@@ -139,6 +137,7 @@ describe('财富工作台', () => {
       expect(new Headers(options.headers).get('Authorization')).toBe('Bearer test')
       expect(page.text()).toContain('测试客户')
       expect(page.text()).not.toContain('使用统计')
+      expect(page.find('a[href^="/wealth-advisor-react"]').exists()).toBe(false)
       expect(page.find('iframe').exists()).toBe(false)
     } finally {
       page.unmount()

@@ -134,7 +134,6 @@ void refresh()
             <option v-for="t in allowed" :key="t.key" :value="t.key">{{ t.icon }} {{ t.label }}</option>
           </select>
           <div class="actions">
-            <div v-if="active === 'stock-analysis'" id="stock-tools"></div>
             <button v-if="scene" title="新对话" @click="sessions[scene] = newThread()">
               <el-icon><Plus /></el-icon>
             </button>

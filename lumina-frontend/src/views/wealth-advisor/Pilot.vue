@@ -2,13 +2,11 @@
 import { computed, ref, watch, onUnmounted, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { stockPattern, searchStocks, errorText, type StockMatch } from '@/api/modules/pilot'
-import { WEALTH_REACT_PATH } from '@/utils/app-redirect'
 import Portfolio from './pilot/Portfolio.vue'
 const Report = defineAsyncComponent(() => import('./pilot/Report.vue'))
 const StockReport = defineAsyncComponent(() => import('./pilot/stock/StockReport.vue'))
 const Services = defineAsyncComponent(() => import('./pilot/Services.vue'))
 const Dialogue = defineAsyncComponent(() => import('./pilot/Dialogue.vue'))
-const tools = document.getElementById('stock-tools')
 const props = defineProps<{ analysis: boolean; administrator?: boolean }>()
 const route = useRoute(),
   router = useRouter()
@@ -30,7 +28,6 @@ const symbol = computed(() => {
   const value = String(route.query[key.value] || '').toUpperCase()
   return stockPattern.test(value) ? value : ''
 })
-const legacy = computed(() => WEALTH_REACT_PATH + route.fullPath.slice(route.path.length))
 const query = ref(''),
   matches = ref<StockMatch[]>([]),
   error = ref(''),
@@ -73,9 +70,6 @@ async function search() {
 </script>
 <template>
   <template v-if="analysis">
-    <Teleport :to="tools || 'body'" :disabled="!tools">
-      <a class="original" :href="legacy" target="_blank" rel="noopener">打开原版 ↗</a>
-    </Teleport>
     <StockReport v-if="symbol" :key="symbol" :symbol="symbol" @navigate="report" />
     <main v-else class="stock-search">
       <section aria-labelledby="stock-title">
@@ -135,7 +129,6 @@ async function search() {
             {{ item }}
           </button>
         </nav>
-        <a :href="legacy" target="_blank" rel="noopener">打开原版 ↗</a>
       </div>
       <section v-if="symbol || section === '客户持仓'">
         <form @submit.prevent="search">
@@ -163,9 +156,6 @@ async function search() {
   </main>
 </template>
 <style scoped lang="scss">
-.original {
-  white-space: nowrap;
-}
 .stock-search {
   --bg: #fff;
   --ink: #1a1d2e;
@@ -351,11 +341,6 @@ nav button:hover,
 .active {
   color: var(--lumina-primary);
   background: var(--lumina-bg-card);
-}
-a {
-  margin-left: auto;
-  color: var(--lumina-primary);
-  font-size: 13px;
 }
 form .el-input {
   flex: 1;
