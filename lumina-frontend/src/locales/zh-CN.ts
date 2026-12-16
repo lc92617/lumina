@@ -152,6 +152,7 @@ export default {
     subtitle: '智能代理管理平台',
     username: '用户名',
     password: '密码',
+    switchTenant: '切换租户',
     tenantIdPlaceholder: '租户 ID（可选）',
     invalidTenantId: '请输入有效的租户 ID',
     usernamePlaceholder: '请输入用户名',

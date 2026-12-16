@@ -13,7 +13,10 @@ vi.mock('@/stores', () => ({ useAppStore: () => ({ theme: 'light' }) }))
 async function open(tabs: string[], tab: string) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', component: Workspace }],
+    routes: [
+      { path: '/', component: Workspace },
+      { path: '/profile', component: { template: '<div>个人资料</div>' } },
+    ],
   })
   await router.push({ path: '/', query: { tab } })
   vi.stubGlobal('localStorage', { getItem: () => 'test' })
@@ -37,6 +40,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 describe('财富工作台', () => {
+  it('点击账号进入个人中心', async () => {
+    const { page, router } = await open(['agent'], 'agent')
+    try {
+      await page.get('a[aria-label="测试用户 · 个人中心"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/profile')
+    } finally {
+      page.unmount()
+    }
+  })
+
   it('未授权时隐藏所有业务入口', async () => {
     const { page } = await open([], 'agent')
     expect(page.text()).toContain('没有财富工作台访问权限')

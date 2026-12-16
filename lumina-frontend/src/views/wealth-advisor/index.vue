@@ -53,7 +53,7 @@ watch(active, (key) => {
   nextTick(() =>
     nav.value
       ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView?.({ inline: 'center', block: 'nearest' }),
+      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }),
   )
 })
 let request: AbortController | undefined
@@ -150,8 +150,13 @@ void refresh()
             <button title="设置" @click="settings = true">
               <el-icon><Setting /></el-icon>
             </button>
-            <router-link class="account" to="/" :title="access.username + ' · ' + backToPlatform">
-              <span>{{ access.username.slice(0, 1) }}</span>
+            <router-link
+              class="account"
+              to="/profile"
+              :title="`${access.username} · 个人中心`"
+              :aria-label="`${access.username} · 个人中心`"
+            >
+              <span aria-hidden="true">{{ access.username.slice(0, 1) }}</span>
             </router-link>
           </div>
         </div>
@@ -264,6 +269,7 @@ button {
 nav {
   flex: 1;
   min-width: 0;
+  justify-content: flex-start;
   gap: var(--lumina-spacing-xs);
   overflow: auto;
   scrollbar-width: none;
@@ -325,9 +331,11 @@ button[aria-current] {
 @media (max-width: 768px) {
   .bar {
     flex-wrap: wrap;
-    justify-content: space-between;
     padding: 8px;
     gap: 4px;
+  }
+  .actions {
+    margin-inline-start: auto;
   }
   nav {
     display: none;
@@ -340,7 +348,6 @@ button[aria-current] {
     background: var(--lumina-bg-card);
     color: inherit;
     max-width: 140px;
-    margin-left: auto;
   }
 }
 @media (max-width: 480px) {

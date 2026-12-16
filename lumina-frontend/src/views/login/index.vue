@@ -52,15 +52,6 @@
         class="login-form"
         @submit.prevent="handleLogin"
       >
-        <el-form-item prop="tenantId">
-          <el-input
-            v-model="formData.tenantId"
-            :placeholder="t('login.tenantIdPlaceholder')"
-            :aria-label="t('login.tenantIdPlaceholder')"
-            inputmode="numeric"
-            size="large"
-          />
-        </el-form-item>
         <el-form-item prop="username">
           <el-input
             v-model="formData.username"
@@ -77,6 +68,25 @@
             size="large"
             :prefix-icon="Lock"
             show-password
+            @keyup.enter="handleLogin"
+          />
+        </el-form-item>
+        <el-button
+          link
+          class="tenant-toggle"
+          :aria-expanded="showTenantId"
+          :icon="showTenantId ? ArrowDown : ArrowRight"
+          @click="showTenantId = !showTenantId"
+        >
+          {{ t('login.switchTenant') }}
+        </el-button>
+        <el-form-item v-if="showTenantId" prop="tenantId">
+          <el-input
+            v-model="formData.tenantId"
+            :placeholder="t('login.tenantIdPlaceholder')"
+            :aria-label="t('login.tenantIdPlaceholder')"
+            inputmode="numeric"
+            size="large"
             @keyup.enter="handleLogin"
           />
         </el-form-item>
@@ -115,9 +125,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, shallowRef, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { User, Lock, Sunny, Moon } from '@element-plus/icons-vue'
+import { User, Lock, Sunny, Moon, ArrowDown, ArrowRight } from '@element-plus/icons-vue'
 import { ElMessage, type FormInstance } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import request from '@/api/request'
@@ -143,9 +153,10 @@ function switchLocale(code: string) {
 
 const formRef = ref<FormInstance>()
 const loading = ref(false)
+const showTenantId = shallowRef(false)
 
 const formData = reactive({
-  tenantId: '',
+  tenantId: '0',
   username: '',
   password: ''
 })
@@ -166,9 +177,9 @@ async function handleLogin() {
 
   loading.value = true
   try {
-    const tenant = formData.tenantId.trim()
-    const tenantId = tenant ? Number(tenant) : undefined
-    if (tenantId !== undefined && (!/^\d+$/.test(tenant) || !Number.isSafeInteger(tenantId))) {
+    const tenant = showTenantId.value ? formData.tenantId.trim() : ''
+    const tenantId = tenant ? Number(tenant) : 0
+    if (tenant && (!/^\d+$/.test(tenant) || !Number.isSafeInteger(tenantId))) {
       ElMessage.error(t('login.invalidTenantId'))
       return
     }
@@ -368,6 +379,13 @@ function loginWithProvider(provider: string) {
 
 .login-form :deep(.el-form-item) {
   margin-bottom: var(--lumina-spacing-md);
+}
+
+.tenant-toggle {
+  align-self: flex-end;
+  margin-bottom: var(--lumina-spacing-sm);
+  color: var(--lumina-text-secondary);
+  font-size: var(--lumina-font-size-sm);
 }
 
 /* ---------- 提交按钮 ---------- */

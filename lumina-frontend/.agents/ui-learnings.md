@@ -153,9 +153,24 @@
 - Action: 在 HTML 用 %VITE_APP_TITLE%，在脚本用 import.meta.env.VITE_APP_TITLE，统一两个入口的显示名称。
 - Confidence: high
 
+## 2026-12-16 — 登录页租户选择
+- Observation: `v-if` 移除租户输入框后，表单对象仍保留上次输入的值。
+- Action: 仅在展开时读取并校验租户 ID。收起或留空时显式提交数字 `0`，避免隐藏值影响登录。
+- Confidence: high
+
 ## 2026-12-16 — 移除工作台原版链接
 - Observation: 个股原版链接通过 Teleport 挂载到工作台顶栏，持仓链接直接在工具栏渲染。
 - Action: 移除链接时同步清理挂载点、样式和地址计算。
+- Confidence: high
+
+## 2026-12-16 — 工作台 Tab 左对齐
+- Observation: 顶栏空间不足时，选中标签滚动居中会把前面的标签移出视区。
+- Action: 顶栏标签从左排列，用 `inline: 'nearest'` 将选中标签滚入视区。窄屏把自动外边距放在操作区，让下拉菜单靠左。
+- Confidence: high
+
+## 2026-12-16 — 工作台账号入口
+- Observation: 顶栏账号缩写需要通过链接名称说明目的地。
+- Action: 账号链接复用 `/profile`，用完整用户名和“个人中心”标注链接。
 - Confidence: high
 
 ## 2026-12-16 — 工作台首页

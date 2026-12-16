@@ -152,6 +152,7 @@ export default {
     subtitle: 'Intelligent Agent Management Platform',
     username: 'Username',
     password: 'Password',
+    switchTenant: 'Switch tenant',
     tenantIdPlaceholder: 'Tenant ID (optional)',
     invalidTenantId: 'Enter a valid tenant ID',
     usernamePlaceholder: 'Please enter username',
