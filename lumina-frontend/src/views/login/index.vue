@@ -40,7 +40,7 @@
             <circle cx="32" cy="35" r="5" fill="var(--lumina-primary)" />
           </svg>
         </div>
-        <h1 class="login-title">Lumina</h1>
+        <h1 class="login-title">{{ t('login.title') }}</h1>
         <p class="login-subtitle">{{ t('login.subtitle') }}</p>
       </div>
 

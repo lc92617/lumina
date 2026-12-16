@@ -23,12 +23,12 @@ function signIn() {
 
 export async function authorizedFetch(url: string, options: RequestInit = {}): Promise<Response> {
   if (new URL(url, window.location.origin).origin !== window.location.origin) {
-    throw new Error('应用请求必须使用 Lumina 同域地址')
+    throw new Error(`应用请求必须使用${import.meta.env.VITE_APP_TITLE}同域地址`)
   }
   const token = getToken()
   if (!token) {
     signIn()
-    throw new Error('请先登录 Lumina')
+    throw new Error(`请先登录${import.meta.env.VITE_APP_TITLE}`)
   }
   const headers = new Headers(options.headers)
   headers.set('Authorization', `Bearer ${token}`)

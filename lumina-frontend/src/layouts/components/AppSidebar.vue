@@ -2,7 +2,7 @@
   <div v-if="isMobile && !appStore.sidebarCollapsed" class="sidebar-overlay" @click="closeMobileSidebar" />
   <aside class="app-sidebar" :class="{ collapsed: appStore.sidebarCollapsed }">
     <div class="sidebar-logo">
-      <h2 v-if="!appStore.sidebarCollapsed">Lumina</h2>
+      <h2 v-if="!appStore.sidebarCollapsed">{{ t('login.title') }}</h2>
       <h2 v-else>L</h2>
     </div>
     <el-menu

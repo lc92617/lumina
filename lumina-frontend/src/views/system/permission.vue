@@ -129,7 +129,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 const { t } = useI18n()
 
 const moduleLabels: Record<PermissionModuleCode, string> = {
-  lumina: 'Lumina',
+  lumina: import.meta.env.VITE_APP_TITLE,
   'ai-wealth-advisor-agent': 'ai-wealth-advisor-agent'
 }
 

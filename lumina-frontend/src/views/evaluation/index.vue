@@ -352,8 +352,8 @@ const { t } = useI18n()
 
 const sampleYaml = `cases:
   - id: basic-001
-    input: 你好，请介绍一下 Lumina
-    expected: Lumina
+    input: ${JSON.stringify(`你好，请介绍一下${import.meta.env.VITE_APP_TITLE}`)}
+    expected: ${JSON.stringify(import.meta.env.VITE_APP_TITLE)}
     category: 基础问答
   - id: basic-002
     input: 你支持哪些 Agent 能力？

@@ -11,6 +11,7 @@ import HistoryDrawer from './HistoryDrawer.vue'
 const Integrations = defineAsyncComponent(() => import('./Integrations.vue'))
 const FearGreed = defineAsyncComponent(() => import('./FearGreed.vue'))
 const Pilot = defineAsyncComponent(() => import('./Pilot.vue'))
+const backToPlatform = `返回${import.meta.env.VITE_APP_TITLE}`
 const route = useRoute(),
   router = useRouter(),
   app = useAppStore()
@@ -106,12 +107,12 @@ void refresh()
             : '当前账号没有财富工作台访问权限'
       }}
       <el-button v-if="error" @click="refresh">重试</el-button>
-      <router-link to="/">返回 Lumina</router-link>
+      <router-link to="/">{{ backToPlatform }}</router-link>
     </div>
     <template v-else>
       <header>
         <div class="bar">
-          <router-link class="brand" to="/" title="返回 Lumina"
+          <router-link class="brand" to="/" :title="backToPlatform"
             ><el-icon :size="22"><Cpu /></el-icon>智能投顾<b>AI</b>助手</router-link
           >
           <nav ref="nav">
@@ -146,7 +147,7 @@ void refresh()
             <button title="设置" @click="settings = true">
               <el-icon><Setting /></el-icon>
             </button>
-            <router-link to="/" title="返回 Lumina"
+            <router-link to="/" :title="backToPlatform"
               ><span>{{ access.username }}</span></router-link
             >
           </div>

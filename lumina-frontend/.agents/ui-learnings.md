@@ -147,3 +147,8 @@
 - Observation: 给原版基础规则直接增加类选择器会抬高优先级，导致原版覆盖样式失效。手机浮窗使用 vh 会多计工作台顶部导航高度。
 - Action: 用 :where() 限定基础样式，保留覆盖层权重。浮窗相对报告容器使用 cqh。对照时把原版视口高度设为 Vue 报告的实际可用高度。
 - Confidence: high
+
+## 2026-12-16 — 平台名称配置
+- Observation: 首屏 HTML 和路由分别设置浏览器标题。
+- Action: 在 HTML 用 %VITE_APP_TITLE%，在脚本用 import.meta.env.VITE_APP_TITLE，统一两个入口的显示名称。
+- Confidence: high

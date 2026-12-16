@@ -7,6 +7,7 @@
 ## Brand Identity
 
 - **Name**: Studio Indigo
+- 平台名称由开发和生产配置中的 `VITE_APP_TITLE` 提供。
 - **Primary**: Indigo `#4f46e5` (Tailwind Indigo-600) — professional, trustworthy, modern
 - **Accent**: Indigo `#6366f1` (Indigo-500, same family — NO separate warm accent)
 - **Philosophy**: 企业级、克制、专业。参考 Linear / Notion 的设计语言——单一品牌色 + 中性灰 + 语义色。
