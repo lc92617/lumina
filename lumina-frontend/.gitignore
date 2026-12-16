@@ -27,3 +27,6 @@ dist-ssr
 # Environment variables
 .env.local
 .env.*.local
+
+# Stock analysis assistant artwork
+!src/views/wealth-advisor/pilot/stock/huitou-ai.png

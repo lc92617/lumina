@@ -316,6 +316,7 @@ server: {
 
 - Vue 持仓页使用 `/wealth-advisor/?tab=wealth-pilot`。传入 `pilotSymbol=600519.SH` 可直接打开持仓报告。
 - Vue 个股分析使用 `/wealth-advisor/?tab=stock-analysis&analysisSymbol=600519.SH`。
+- 个股分析对照 `/wealth-advisor-react/?tab=stock-analysis&analysisSymbol=600519.SH`，按[个股 AI 分析验收标准](DESIGN.md#个股-ai-分析验收标准)逐项验证原版视觉与交互完整还原。
 - 原版使用 `/wealth-advisor-react/?tab=wealth-pilot`，仍需 React 服务。页面右上角的「打开原版」保留当前标签和股票参数。
 - 新版需先更新 Wealth Pilot 后端。Gateway 已覆盖 `/wealth-advisor/api/wealth-pilot/**`。两个版本共用账户和持仓数据，一个版本保存或删除后，刷新另一个版本即可看到变更。
 
