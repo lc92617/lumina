@@ -1,21 +1,24 @@
 <script setup lang="ts">
 import { computed, ref, watch, onUnmounted } from 'vue'
-import { Promotion, Search, MagicStick, User, Cpu } from '@element-plus/icons-vue'
+import { Promotion, Search, MagicStick, User } from '@element-plus/icons-vue'
 import { API_BASE, authorizedFetch } from '@/api/modules/wealth-advisor'
-import { SCENE_GUIDES, examplePrompts, type Scene } from './scenes'
+import { SCENE_GUIDES, examplePrompts, type Scene, type WorkspaceTab } from './scenes'
 import { useChat, type Thread } from './useChat'
 import MessageBubble from './MessageBubble.vue'
 import RiskQuiz from './RiskQuiz.vue'
-const props = defineProps<{ scene: Scene; thread: Thread }>()
+import Workbench from './Workbench.vue'
+const props = defineProps<{ scene: Scene; thread: Thread; allowed: WorkspaceTab[] }>()
+defineEmits<{ reset: [] }>()
 const { busy, industry, horizon, customer, stages, send, retry, stop } = useChat(props.scene, props.thread)
-const guide = computed(() => SCENE_GUIDES[props.scene])
 const icons = {
-  agent: Cpu,
   research: MagicStick,
   'fund-qa': Search,
   'wealth-advisor': User,
   'wealth-kb': Search,
 }
+const guide = computed(() =>
+  props.scene === 'agent' ? null : { ...SCENE_GUIDES[props.scene], icon: icons[props.scene] },
+)
 const input = ref(''),
   quiz = ref(false),
   scroll = ref<HTMLElement>(),
@@ -69,10 +72,19 @@ window.addEventListener('keydown', keyboard)
 onUnmounted(() => window.removeEventListener('keydown', keyboard))
 </script>
 <template>
-  <main ref="scroll" class="scroll">
-    <section v-if="!thread.messages.length" class="welcome">
+  <Workbench
+    v-if="scene === 'agent'"
+    :allowed="allowed"
+    :chatting="thread.messages.length > 0"
+    :busy="busy"
+    @send="send"
+    @stop="stop"
+    @reset="$emit('reset')"
+  />
+  <main v-if="guide || thread.messages.length" ref="scroll" class="scroll">
+    <section v-if="guide && !thread.messages.length" class="welcome">
       <div class="glass">
-        <el-icon class="badge" :size="28"><component :is="icons[scene]" /></el-icon>
+        <el-icon class="badge" :size="28"><component :is="guide.icon" /></el-icon>
         <h2>{{ guide.title }}</h2>
         <p>{{ guide.desc }}</p>
         <div class="scopes">
@@ -93,7 +105,7 @@ onUnmounted(() => window.removeEventListener('keydown', keyboard))
         </button>
       </div>
     </section>
-    <div v-else class="wide">
+    <div v-else :class="scene === 'agent' ? 'conversation' : 'wide'">
       <MessageBubble
         v-for="(message, i) in thread.messages"
         :key="i"
@@ -105,9 +117,10 @@ onUnmounted(() => window.removeEventListener('keydown', keyboard))
       <div v-if="busy && scene === 'research'" class="glass">
         <p v-for="stage in stages" :key="stage.key">{{ stage.name }} · {{ stage.status }}</p>
       </div>
+      <small v-if="scene === 'agent'">AI 生成内容仅供参考，不构成投资建议</small>
     </div>
   </main>
-  <footer>
+  <footer v-if="guide">
     <div class="wide">
       <div v-if="scene === 'research'" class="options">
         行业
@@ -159,6 +172,10 @@ onUnmounted(() => window.removeEventListener('keydown', keyboard))
   <RiskQuiz v-if="quiz" @close="quiz = false" />
 </template>
 <style scoped lang="scss">
+.conversation {
+  max-width: 720px;
+  margin: auto;
+}
 .welcome {
   max-width: 448px;
   margin: 48px auto 24px;

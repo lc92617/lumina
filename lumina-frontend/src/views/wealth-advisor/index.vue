@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, reactive, watch, onUnmounted, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Cpu, Plus, Clock, Sunny, Moon, Setting } from '@element-plus/icons-vue'
+import { Plus, Clock, Sunny, Moon, Setting } from '@element-plus/icons-vue'
 import { useAppStore } from '@/stores'
 import { ACCESS_CHANGED, getWorkspaceAccess, type WorkspaceAccess } from '@/api/modules/wealth-advisor'
 import { tabs, SCENE_GUIDES, type Tab, type Scene } from './scenes'
@@ -24,7 +24,7 @@ const active = computed(
   () => allowed.value.find((t) => t.key === route.query.tab)?.key ?? allowed.value[0]?.key,
 )
 const scenes = computed(() =>
-  allowed.value.map((t) => t.key).filter((key): key is Scene => key in SCENE_GUIDES),
+  allowed.value.map((t) => t.key).filter((key): key is Scene => key === 'agent' || key in SCENE_GUIDES),
 )
 const scene = computed(() => scenes.value.find((key) => key === active.value))
 const sessions = reactive<Partial<Record<Scene, Thread>>>({})
@@ -36,6 +36,9 @@ const canManage = computed(() => access.value?.administrator && scenes.value.inc
 const nav = ref<HTMLElement>()
 function select(tab: Tab) {
   void router.replace({ query: { ...route.query, tab } })
+}
+function startChat() {
+  if (scene.value) sessions[scene.value] = newThread()
 }
 function restore(tab: Scene, value: Thread) {
   if (!scenes.value.includes(tab)) return
@@ -97,7 +100,7 @@ onUnmounted(() => {
 void refresh()
 </script>
 <template>
-  <div class="advisor">
+  <div class="advisor" :class="{ 'workbench-page': active === 'agent' }">
     <div v-if="!access || !active" class="center" role="status">
       {{
         error
@@ -112,17 +115,18 @@ void refresh()
     <template v-else>
       <header>
         <div class="bar">
-          <router-link class="brand" to="/" :title="backToPlatform"
-            ><el-icon :size="22"><Cpu /></el-icon>智能投顾<b>AI</b>助手</router-link
-          >
-          <nav ref="nav">
+          <router-link class="brand" to="/" :title="backToPlatform">
+            <img src="./pilot/stock/huitou-ai.png" width="22" height="22" alt="" />
+            智能投顾AI助手
+          </router-link>
+          <nav ref="nav" aria-label="工作台功能">
             <button
               v-for="t in allowed"
               :key="t.key"
               :aria-current="active === t.key ? 'page' : undefined"
               @click="select(t.key)"
             >
-              {{ t.icon }} {{ t.label }}
+              {{ t.label }}
             </button>
           </nav>
           <select
@@ -131,10 +135,10 @@ void refresh()
             :value="active"
             @change="select(($event.target as HTMLSelectElement).value as Tab)"
           >
-            <option v-for="t in allowed" :key="t.key" :value="t.key">{{ t.icon }} {{ t.label }}</option>
+            <option v-for="t in allowed" :key="t.key" :value="t.key">{{ t.label }}</option>
           </select>
           <div class="actions">
-            <button v-if="scene" title="新对话" @click="sessions[scene] = newThread()">
+            <button v-if="scene" title="新对话" @click="startChat">
               <el-icon><Plus /></el-icon>
             </button>
             <button v-if="scenes.some((s) => s !== 'agent')" title="历史对话" @click="historyOpen = true">
@@ -146,13 +150,20 @@ void refresh()
             <button title="设置" @click="settings = true">
               <el-icon><Setting /></el-icon>
             </button>
-            <router-link to="/" :title="backToPlatform"
-              ><span>{{ access.username }}</span></router-link
-            >
+            <router-link class="account" to="/" :title="access.username + ' · ' + backToPlatform">
+              <span>{{ access.username.slice(0, 1) }}</span>
+            </router-link>
           </div>
         </div>
       </header>
-      <ChatPanel v-if="scene && thread" :key="thread.key" :scene="scene" :thread="thread" />
+      <ChatPanel
+        v-if="scene && thread"
+        :key="thread.key"
+        :scene="scene"
+        :thread="thread"
+        :allowed="allowed"
+        @reset="startChat"
+      />
       <FearGreed v-else-if="active === 'fear-greed'" :administrator="access.administrator" />
       <Pilot
         v-else
@@ -194,14 +205,14 @@ void refresh()
     linear-gradient(var(--grid) 1px, transparent 1px) 0 0/40px 40px,
     linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/40px 40px,
     var(--lumina-bg-page);
-  :deep(.glass),
-  header {
+  &.workbench-page {
+    background: color-mix(in srgb, var(--lumina-primary) 2%, var(--lumina-bg-page));
+  }
+  :deep(.glass) {
     background: var(--glass);
     backdrop-filter: blur(18px);
     box-shadow: var(--lumina-shadow-sm);
     border: 1px solid var(--lumina-border);
-  }
-  :deep(.glass) {
     border-radius: 16px;
     padding: 24px;
   }
@@ -221,6 +232,14 @@ void refresh()
     margin: auto;
   }
 }
+header {
+  --nav-color: var(--lumina-primary);
+  background: var(--lumina-bg-card);
+  border-bottom: 1px solid var(--lumina-border);
+}
+:global(.dark .advisor > header) {
+  --nav-color: color-mix(in srgb, var(--lumina-primary-light) 72%, var(--lumina-text-primary));
+}
 .bar,
 .actions,
 .brand,
@@ -231,61 +250,60 @@ button {
   white-space: nowrap;
 }
 .bar {
-  max-width: 1280px;
-  padding: 0 20px;
-  margin: auto;
-  gap: 16px;
-  min-height: 64px;
+  padding: 0 var(--lumina-spacing-lg);
+  gap: var(--lumina-spacing-md);
+  min-height: 55px;
 }
 .brand {
-  font-size: 16px;
+  gap: var(--lumina-spacing-sm);
+  font-size: var(--lumina-font-size-base);
   font-weight: bold;
   color: inherit;
   text-decoration: none;
-  border-bottom: 2px solid var(--lumina-primary);
-  .el-icon,
-  b {
-    color: var(--lumina-primary);
-  }
-  .el-icon {
-    margin-right: 10px;
-  }
 }
 nav {
-  margin-left: auto;
+  flex: 1;
+  min-width: 0;
+  gap: var(--lumina-spacing-xs);
   overflow: auto;
   scrollbar-width: none;
-  background: var(--lumina-bg-hover);
-  padding: 4px;
-  border-radius: 12px;
   scroll-behavior: smooth;
 }
 button {
+  font: inherit;
+  font-size: var(--lumina-font-size-sm);
   color: var(--lumina-text-secondary);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--lumina-radius-md);
   background: none;
-  padding: 8px 12px;
+  padding: var(--lumina-spacing-sm) var(--lumina-spacing-md);
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background-color var(--lumina-transition-fast);
 }
-button:hover {
+button:hover,
+button[aria-current],
+.account span {
   background: var(--lumina-bg-active);
-  color: var(--lumina-primary);
+  color: var(--nav-color);
 }
 button[aria-current] {
-  background: var(--lumina-primary);
-  color: var(--lumina-text-on-brand);
+  font-weight: 600;
 }
 .actions button {
-  padding: 8px;
-  font-size: 18px;
+  padding: var(--lumina-spacing-sm);
+  font-size: var(--lumina-font-size-md);
 }
-.actions span {
-  max-width: 100px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
+.account span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: var(--lumina-spacing-sm);
+  border-radius: var(--lumina-radius-circle);
+  border: 2px solid var(--lumina-bg-card);
+  box-shadow: 0 0 0 1px var(--lumina-border);
+  font-size: var(--lumina-font-size-xs);
+  font-weight: 600;
 }
 .mobile-tabs {
   display: none;
@@ -294,6 +312,15 @@ button[aria-current] {
   display: flex;
   color: inherit;
   text-decoration: none;
+}
+@media (min-width: 769px) and (max-width: 1120px) {
+  .bar {
+    padding-inline: var(--lumina-spacing-md);
+    gap: var(--lumina-spacing-sm);
+  }
+  nav button {
+    padding-inline: var(--lumina-spacing-sm);
+  }
 }
 @media (max-width: 768px) {
   .bar {
@@ -314,9 +341,6 @@ button[aria-current] {
     color: inherit;
     max-width: 140px;
     margin-left: auto;
-  }
-  .actions span {
-    display: none;
   }
 }
 @media (max-width: 480px) {

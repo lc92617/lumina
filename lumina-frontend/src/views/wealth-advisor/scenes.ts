@@ -1,22 +1,26 @@
 export const tabs = [
-  { key: 'agent', label: '智能体', icon: '🤖' },
-  { key: 'fund-qa', label: '投顾助手', icon: '💼' },
-  { key: 'wealth-kb', label: '财富智库', icon: '📚' },
-  { key: 'research', label: '投研分析', icon: '🔬' },
-  { key: 'wealth-advisor', label: '财富顾问', icon: '💎' },
-  { key: 'fear-greed', label: '恐贪指数', icon: '📈' },
-  { key: 'wealth-pilot', label: 'Wealth Pilot', icon: '📊' },
-  { key: 'stock-analysis', label: '个股AI分析', icon: '🔎' },
+  { key: 'agent', label: '工作台' },
+  { key: 'fund-qa', label: '投顾助手', description: '行情查询与基金问答' },
+  { key: 'wealth-kb', label: '财富智库', description: '业务制度与产品资料' },
+  { key: 'research', label: '投研分析', description: '行业与主题研究报告' },
+  { key: 'wealth-advisor', label: '财富顾问', description: '风险评估与资产配置' },
+  { key: 'fear-greed', label: '恐贪指数', description: '情绪分值与五因子明细' },
+  { key: 'wealth-pilot', label: 'Wealth Pilot', description: '客户持仓与组合诊断' },
+  { key: 'stock-analysis', label: '个股AI分析', description: '代码或名称 → 数据 / 研报 / 市场环境' },
 ] as const
-export type Tab = (typeof tabs)[number]['key']
-export type Scene = keyof typeof SCENE_GUIDES
-export const examplePrompts: Record<string, string[]> = {
-  'fund-qa': [
-    '分析一下贵州茅台',
-    '贵州茅台近期券商研报观点',
-    '新能源车产业链的核心调研观点',
-    '今年以来业绩表现好的基金有哪些',
-  ],
+export type WorkspaceTab = (typeof tabs)[number]
+export type Tab = WorkspaceTab['key']
+export type Scene = 'agent' | keyof typeof SCENE_GUIDES
+
+const advisorPrompts = [
+  '分析一下贵州茅台',
+  '贵州茅台近期券商研报观点',
+  '新能源车产业链的核心调研观点',
+  '今年以来业绩表现好的基金有哪些',
+]
+export const examplePrompts: Record<Scene, string[]> = {
+  agent: advisorPrompts,
+  'fund-qa': advisorPrompts,
   research: ['新能源汽车行业投资机会', '人工智能行业分析', '消费行业投资前景'],
   'wealth-advisor': ['如何调整投资组合？', '退休规划建议', '资产配置策略'],
   'wealth-kb': [
@@ -25,13 +29,34 @@ export const examplePrompts: Record<string, string[]> = {
     'XX策略产品的历史业绩和回撤情况如何',
     'XX基金赎回后资金多久到账，标准话术是什么',
   ],
-  agent: [
-    '分析贵州茅台并给出投资建议',
-    '新能源行业最近怎么样？值得投资吗？',
-    '什么是量化对冲策略？',
-    '查一下上证指数最新行情',
-  ],
 }
+
+export const trialTools = [
+  {
+    name: '东财 MCP',
+    mention: '@东财MCP',
+    source: 'MCP · 东方财富妙想',
+    description: '查询金融数据和市场热点，结合个股和基金信息开展投研分析',
+    topics: ['智能选股', '市场搜索', '金融数据', '宏观查询', '股票综合诊断', '基金综合诊断', '热点发现', '可比公司分析'],
+    example: '最近一周有哪些行业热点？请列出数据来源。',
+  },
+  {
+    name: '进门财经 MCP',
+    mention: '@进门财经MCP',
+    source: 'MCP · 进门投研',
+    description: '检索机构研报、路演纪要和上市公司公告，追溯观点来源',
+    topics: ['路演会议 / 纪要', '内外资研报', '行情财务公告', '基金持仓', '数据智能检索', '会议管理', '量化回测选股', '云文档管理'],
+    example: '近期机构调研中，新能源车企有哪些共同关注点？',
+  },
+  {
+    name: '阿发牛智能体',
+    mention: '@阿发牛智能体',
+    source: '智能体 · 阿法投研',
+    description: '结合市场情绪、资金流向和事件，梳理市场主线与产业链',
+    topics: ['市场情绪', '市场主线', '市场暗线', '龙头挖掘', '事件库', '舆情库', '题材库', '产业链库', '大涨归因库', '研报纪要库', '资金数据库'],
+    example: '今天哪些事件影响了半导体板块的走势？',
+  },
+]
 
 export const SCENE_GUIDES = {
   'fund-qa': {
@@ -67,17 +92,5 @@ export const SCENE_GUIDES = {
       '超出上传资料范围的泛化问答',
       '替代合规审核与最终决策',
     ],
-  },
-
-  agent: {
-    title: '智能体助手',
-    desc: '通用 AI 智能体：自动组合基金问答、投研分析、财富顾问、知识库与实时金融数据工具，多轮对话连续追问',
-    suits: [
-      '组合多工具的复杂问题（查数据+分析+建议）',
-      '多轮连续追问与深入探讨',
-      '实时行情与数据驱动分析',
-      '个性化投资规划咨询',
-    ],
-    notSuits: ['实时买卖点预测', '承诺收益的投资建议', '超出金融专业范畴的问题'],
   },
 }

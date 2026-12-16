@@ -17,7 +17,7 @@ async function open(tabs: string[], tab: string) {
   })
   await router.push({ path: '/', query: { tab } })
   vi.stubGlobal('localStorage', { getItem: () => 'test' })
-  const request = vi.fn(async (url: string) => {
+  const request = vi.fn(async (url: string, _options: RequestInit) => {
     if (url.endsWith('/access'))
       return Response.json({
         code: 200,
@@ -57,9 +57,70 @@ describe('财富工作台', () => {
     await flushPromises()
     page.unmount()
   })
-  it('快捷提问调用同域 SSE，隔离会话并安全展示 Markdown', async () => {
+  it('工作台沿用 agent 路由，入口跟随权限并可直接切换场景', async () => {
+    const tabs = ['agent', 'research', 'wealth-pilot']
+    const { page, router } = await open(tabs, 'agent')
+    try {
+      expect(page.get('nav [aria-current]').text()).toBe('工作台')
+      expect(page.get('option[value="agent"]').text()).toBe('工作台')
+      expect(page.findAll('.feature-strip a')).toHaveLength(3)
+      expect(page.get('.stock').attributes('href')).toContain('tab=stock-analysis')
+      expect(page.get('.feature-list').text()).toContain('Wealth Pilot')
+      expect(page.get('.feature-list').text()).not.toContain('财富智库')
+      tabs.pop()
+      window.dispatchEvent(new Event(ACCESS_CHANGED))
+      await flushPromises()
+      expect(page.findAll('.feature-strip a')).toHaveLength(1)
+      await page.get('.feature-strip a').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.tab).toBe('research')
+      expect(page.text()).toContain('智能投研分析')
+      expect(page.find('.trial-grid').exists()).toBe(false)
+    } finally {
+      page.unmount()
+    }
+  })
+  it('试用功能支持多选、去重、移除和手动编辑，提交时携带引用', async () => {
+    const { page, request } = await open(['agent'], 'agent')
+    try {
+      expect(page.find('.feature-strip').exists()).toBe(false)
+      const cards = page.findAll('.trial-grid button')
+      expect(cards).toHaveLength(3)
+      await cards[0].trigger('click')
+      await cards[0].trigger('click')
+      await cards[1].trigger('click')
+      expect(page.findAll('.mentions button')).toHaveLength(2)
+      expect(page.get('[title="发送"]').attributes('disabled')).toBeDefined()
+      await page.findAll('.prompts button')[1].trigger('click')
+      const input = page.get('textarea')
+      expect(input.element.value).toBe('@东财MCP @进门财经MCP 贵州茅台近期券商研报观点')
+      await page.get('[aria-label="移除引用 @东财MCP"]').trigger('click')
+      expect(input.element.value).toBe('@进门财经MCP 贵州茅台近期券商研报观点')
+      await input.setValue('查一下市场热点')
+      expect(page.find('.mentions').exists()).toBe(false)
+      await cards[2].trigger('click')
+      await page.get('[title="发送"]').trigger('click')
+      await flushPromises()
+      expect(JSON.parse(String(request.mock.calls[1][1].body)).message).toBe('@阿发牛智能体 查一下市场热点')
+      expect(page.find('.trial-grid').exists()).toBe(false)
+      await page.get('.chat-head button').trigger('click')
+      await flushPromises()
+      expect(page.get('textarea').element.value).toBe('')
+      expect(page.find('.trial-grid').exists()).toBe(true)
+      expect(page.find('article').exists()).toBe(false)
+    } finally {
+      page.unmount()
+    }
+  })
+  it('快捷问题先填入，确认发送才调用同域 SSE，隔离会话并安全展示 Markdown', async () => {
     const { page, request } = await open(['agent', 'research'], 'agent')
     await page.get('.prompts button').trigger('click')
+    const input = page.get('textarea')
+    expect(input.element.value).toBe('分析一下贵州茅台')
+    await input.trigger('keydown', { key: 'Enter', shiftKey: true })
+    await input.trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(request).toHaveBeenCalledTimes(1)
+    await input.trigger('keydown', { key: 'Enter' })
     await flushPromises()
     expect(request.mock.calls[1][0]).toContain('/wealth-advisor/api/agent/')
     expect(page.get('article strong').text()).toBe('回答')
