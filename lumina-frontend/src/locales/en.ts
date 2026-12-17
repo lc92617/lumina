@@ -967,6 +967,7 @@ export default {
       avatar: 'Avatar',
       tenant: 'Tenant',
       roles: 'Roles',
+      noAssignedRoles: 'No roles assigned. Select roles',
       rolesPlaceholder: 'Please select roles',
       status: 'Status',
       create: 'New User',

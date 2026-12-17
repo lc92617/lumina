@@ -52,7 +52,7 @@
             <el-button link type="primary" v-permission="'user:update'" @click="handleEdit(row)">
               {{ t('common.edit') }}
             </el-button>
-            <el-button link type="primary" v-permission="'user:role'" @click="handleAssignRoles(row)">
+            <el-button link type="primary" v-permission="'system:user:assign'" @click="handleAssignRoles(row)">
               {{ t('system.user.assignRoles') }}
             </el-button>
             <el-dropdown trigger="click" @command="(cmd: string) => handleRowCommand(cmd, row)">
@@ -116,15 +116,35 @@
     </el-dialog>
 
     <!-- 分配角色对话框 -->
-    <el-dialog v-model="roleDialogVisible" :title="t('system.user.assignRoles')" width="500px">
+    <el-dialog
+      v-model="roleDialogVisible"
+      :title="t('system.user.assignRoles')"
+      width="500px"
+      :close-on-click-modal="!savingRoles"
+      :close-on-press-escape="!savingRoles"
+      :show-close="!savingRoles"
+    >
       <el-form :model="roleForm" label-width="100px">
         <el-form-item :label="t('system.user.user')">
-          <span>{{ currentUser?.username }}</span>
+          <span>{{ roleAssignmentUser?.username }}</span>
         </el-form-item>
         <el-form-item :label="t('system.user.roles')">
-          <el-select v-model="roleForm.roleIds" multiple :placeholder="t('system.user.rolesPlaceholder')" style="width: 100%">
+          <span v-if="roleState === 'loading'" role="status">{{ t('common.loading') }}</span>
+          <template v-else-if="roleState === 'error'">
+            <span role="alert">{{ t('common.loadFailed') }}</span>
+            <el-button link type="primary" @click="loadUserRoles">{{ t('common.refresh') }}</el-button>
+          </template>
+          <el-select
+            v-else
+            v-model="roleForm.roleIds"
+            multiple
+            filterable
+            :disabled="savingRoles"
+            :placeholder="t('system.user.noAssignedRoles')"
+            style="width: 100%"
+          >
             <el-option
-              v-for="role in allRoles"
+              v-for="role in assignableRoles"
               :key="role.roleId"
               :label="role.roleName"
               :value="role.roleId"
@@ -133,8 +153,15 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="roleDialogVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" @click="handleAssignRolesSubmit">{{ t('common.ok') }}</el-button>
+        <el-button :disabled="savingRoles" @click="roleDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button
+          type="primary"
+          :loading="savingRoles"
+          :disabled="roleState !== 'ready'"
+          @click="handleAssignRolesSubmit"
+        >
+          {{ t('common.ok') }}
+        </el-button>
       </template>
     </el-dialog>
 
@@ -168,6 +195,7 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 import { Plus } from '@element-plus/icons-vue'
 import {
   getUserList,
+  getUserById,
   createUser,
   updateUser,
   deleteUser,
@@ -244,6 +272,10 @@ const formRules: FormRules = {
 
 // 角色相关
 const roleDialogVisible = ref(false)
+const roleAssignmentUser = ref<Pick<UserVO, 'userId' | 'username'>>()
+const roleState = ref<'loading' | 'ready' | 'error'>('loading')
+const savingRoles = ref(false)
+const assignableRoles = ref<RoleVO[]>([])
 const currentUser = ref<UserVO | null>(null)
 const allRoles = ref<RoleVO[]>([])
 const roleForm = reactive<{ roleIds: number[] }>({
@@ -364,22 +396,44 @@ const handleDialogClose = () => {
 }
 
 // 分配角色
+const loadUserRoles = async () => {
+  const target = roleAssignmentUser.value
+  if (!target) return
+  roleState.value = 'loading'
+  try {
+    const [user, roles] = await Promise.all([getUserById(target.userId), getAllRoles()])
+    if (roleAssignmentUser.value !== target) return
+    const assigned = user.data.roles ?? []
+    const options = new Map(roles.data.map(role => [role.roleId, role]))
+    for (const role of assigned) options.set(role.roleId, role)
+    assignableRoles.value = [...options.values()]
+    roleForm.roleIds = assigned.map(role => role.roleId)
+    roleState.value = 'ready'
+  } catch {
+    if (roleAssignmentUser.value === target) roleState.value = 'error'
+  }
+}
+
 const handleAssignRoles = (row: UserVO) => {
-  currentUser.value = row
-  roleForm.roleIds = row.roles?.map(r => r.roleId) || []
+  if (savingRoles.value) return
+  roleAssignmentUser.value = { userId: row.userId, username: row.username }
   roleDialogVisible.value = true
+  void loadUserRoles()
 }
 
 // 提交角色分配
 const handleAssignRolesSubmit = async () => {
-  if (!currentUser.value) return
+  if (!roleAssignmentUser.value || roleState.value !== 'ready' || savingRoles.value) return
+  savingRoles.value = true
   try {
-    await assignRoles(currentUser.value.userId, roleForm.roleIds)
+    await assignRoles(roleAssignmentUser.value.userId, roleForm.roleIds)
     ElMessage.success(t('system.user.assignRolesSuccess'))
     roleDialogVisible.value = false
     loadData()
   } catch (error) {
     console.error('角色分配失败:', error)
+  } finally {
+    savingRoles.value = false
   }
 }
 

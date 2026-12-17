@@ -37,7 +37,7 @@
             <el-button link type="primary" v-permission="'role:update'" @click="handleEdit(row)">
               {{ t('common.edit') }}
             </el-button>
-            <el-button link type="primary" v-permission="'role:permission'" @click="handleAssignPermissions(row)">
+            <el-button link type="primary" v-permission="'system:role:assign'" @click="handleAssignPermissions(row)">
               {{ t('system.role.assignPermissions') }}
             </el-button>
             <el-dropdown trigger="click" @command="(cmd: string) => handleRowCommand(cmd, row)">
@@ -89,26 +89,50 @@
     </el-dialog>
 
     <!-- 分配权限对话框 -->
-    <el-dialog v-model="permissionDialogVisible" :title="t('system.role.assignPermissions')" width="600px">
+    <el-dialog
+      v-model="permissionDialogVisible"
+      :title="t('system.role.assignPermissions')"
+      width="600px"
+      :close-on-click-modal="!savingPermissions"
+      :close-on-press-escape="!savingPermissions"
+      :show-close="!savingPermissions"
+    >
       <el-form label-width="100px">
         <el-form-item :label="t('system.role.role')">
           <span>{{ currentRole?.roleName }}</span>
         </el-form-item>
         <el-form-item :label="t('system.role.permissions')">
+          <span v-if="permissionState === 'loading'" role="status">{{ t('common.loading') }}</span>
+          <template v-else-if="permissionState === 'error'">
+            <span role="alert">{{ t('common.loadFailed') }}</span>
+            <el-button link type="primary" @click="loadRolePermissions">{{ t('common.refresh') }}</el-button>
+          </template>
           <el-tree
+            v-else
             ref="permissionTreeRef"
+            class="permission-tree"
             :data="permissionTree"
             :props="treeProps"
+            :empty-text="t('common.noData')"
             show-checkbox
+            check-strictly
             node-key="permissionId"
             :default-checked-keys="checkedPermissions"
-            style="border: 1px solid var(--lumina-border); border-radius: 4px; padding: 10px"
+            :default-expanded-keys="checkedPermissions"
+            :expand-on-click-node="false"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="permissionDialogVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" @click="handleAssignPermissionsSubmit">{{ t('common.ok') }}</el-button>
+        <el-button :disabled="savingPermissions" @click="permissionDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button
+          type="primary"
+          :loading="savingPermissions"
+          :disabled="permissionState !== 'ready'"
+          @click="handleAssignPermissionsSubmit"
+        >
+          {{ t('common.ok') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -119,10 +143,11 @@
 defineOptions({ name: 'SystemRole' })
 import { reactive, ref, computed, onMounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TreeInstance } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import {
   getRoleList,
+  getRoleById,
   createRole,
   updateRole,
   deleteRole,
@@ -187,21 +212,45 @@ const formRules: FormRules = {
 // 权限相关
 const permissionDialogVisible = ref(false)
 const currentRole = ref<RoleVO | null>(null)
-const permissionTree = ref<PermissionVO[]>([])
-const permissionTreeRef = ref()
-const checkedPermissions = ref<number[]>([])
-const treeProps = {
-  children: 'children',
-  label: 'permissionName'
+type PermissionTreeNode = Pick<PermissionVO, 'permissionId' | 'permissionName'> & {
+  children?: PermissionTreeNode[]
 }
 
-// 加载权限树
-const loadPermissionTree = async () => {
+const permissionTree = ref<PermissionTreeNode[]>([])
+const permissionTreeRef = ref<TreeInstance>()
+const checkedPermissions = ref<number[]>([])
+const permissionState = ref<'loading' | 'ready' | 'error'>('loading')
+const savingPermissions = ref(false)
+const treeProps = {
+  children: 'children',
+  label: 'permissionName',
+  disabled: () => savingPermissions.value
+}
+
+const loadRolePermissions = async () => {
+  if (!currentRole.value) return
+  permissionState.value = 'loading'
+  const target = currentRole.value
   try {
-    const res = await getPermissionTree()
-    permissionTree.value = res.data
-  } catch (error) {
-    console.error('加载权限树失败:', error)
+    const [tree, role] = await Promise.all([
+      getPermissionTree(),
+      getRoleById(target.roleId)
+    ])
+    if (currentRole.value !== target) return
+    const assigned = role.data.permissions ?? []
+    const treeIds = new Set<number>()
+    const collectIds = (nodes: PermissionTreeNode[]) => {
+      for (const node of nodes) {
+        treeIds.add(node.permissionId)
+        if (node.children) collectIds(node.children)
+      }
+    }
+    collectIds(tree.data)
+    permissionTree.value = [...tree.data, ...assigned.filter(item => !treeIds.has(item.permissionId))]
+    checkedPermissions.value = assigned.map(item => item.permissionId)
+    permissionState.value = 'ready'
+  } catch {
+    if (currentRole.value === target) permissionState.value = 'error'
   }
 }
 
@@ -275,38 +324,26 @@ const handleDialogClose = () => {
 
 // 分配权限
 const handleAssignPermissions = (row: RoleVO) => {
-  currentRole.value = row
-  // 获取当前角色的权限ID列表
-  const extractPermissionIds = (permissions: PermissionVO[] | undefined): number[] => {
-    if (!permissions) return []
-    const ids: number[] = []
-    permissions.forEach(p => {
-      ids.push(p.permissionId)
-      if (p.children) {
-        ids.push(...extractPermissionIds(p.children))
-      }
-    })
-    return ids
-  }
-  checkedPermissions.value = extractPermissionIds(row.permissions)
+  if (savingPermissions.value) return
+  currentRole.value = { ...row }
   permissionDialogVisible.value = true
+  void loadRolePermissions()
 }
 
 // 提交权限分配
 const handleAssignPermissionsSubmit = async () => {
-  if (!currentRole.value) return
+  if (!currentRole.value || !permissionTreeRef.value || permissionState.value !== 'ready' || savingPermissions.value) return
+  savingPermissions.value = true
   try {
-    // 获取选中的权限ID（包括半选中的父节点）
-    const checkedKeys = permissionTreeRef.value.getCheckedKeys()
-    const halfCheckedKeys = permissionTreeRef.value.getHalfCheckedKeys()
-    const allPermissionIds = [...checkedKeys, ...halfCheckedKeys] as number[]
-
-    await assignPermissions(currentRole.value.roleId, allPermissionIds)
+    const permissionIds = permissionTreeRef.value.getCheckedKeys() as number[]
+    await assignPermissions(currentRole.value.roleId, permissionIds)
     ElMessage.success(t('system.role.assignPermissionsSuccess'))
     permissionDialogVisible.value = false
     loadData()
   } catch (error) {
     console.error('权限分配失败:', error)
+  } finally {
+    savingPermissions.value = false
   }
 }
 
@@ -359,11 +396,19 @@ function handleRowCommand(cmd: string, row: RoleVO) {
 
 onMounted(() => {
   loadData()
-  loadPermissionTree()
 })
 </script>
 
 <style scoped lang="scss">
+.permission-tree {
+  width: 100%;
+  max-height: 48vh;
+  overflow: auto;
+  padding: var(--lumina-spacing-sm);
+  border: 1px solid var(--lumina-border);
+  border-radius: var(--lumina-radius-md);
+}
+
 .system-role-page {
   :deep(.el-pagination) {
     display: flex;

@@ -76,7 +76,7 @@ public class RoleController {
      * 获取角色详情
      */
     @GetMapping("/{roleId}")
-    @RequirePermission("system:role:query")
+    @RequirePermission({"system:role:query", "system:role:assign"})
     public R<RoleVO> getRoleById(@PathVariable Long roleId) {
         log.info("查询角色详情: roleId={}", roleId);
         RoleVO roleVO = roleService.getRoleById(roleId);

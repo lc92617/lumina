@@ -967,6 +967,7 @@ export default {
       avatar: '头像',
       tenant: '租户',
       roles: '角色',
+      noAssignedRoles: '尚未分配角色，可选择角色',
       rolesPlaceholder: '请选择角色',
       status: '状态',
       create: '新建用户',
