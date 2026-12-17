@@ -210,10 +210,10 @@ parts.append(f"您持有{len(stocks)}只自选股，但尚未进行诊断。请�
 
 ## Git 协作规则（强制）
 
-1. **每次修复完成后必须立即推送 Gitee**，不留积压
-2. **远程仓库名是 `gitee`**（不是 origin），推送命令：`git push gitee master`
-3. **Commit 注释必须使用中文**
-4. **流程**：`git add -A` → `git commit -m "中文注释"` → `git push gitee master`
+1. **每次修复完成后立即推送到 GitHub 的 `origin`**。
+2. 将当前分支推送到远端同名分支，使用 `git push origin HEAD`。
+3. **Commit 注释必须使用中文**。
+4. 暂存本次变更并提交，再推送当前分支。
 
 ---
 

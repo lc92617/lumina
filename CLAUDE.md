@@ -128,8 +128,8 @@
 
 ## Git 推送规则
 
-- **只推 origin（gitee）**：`git push origin master` 即可。**不需要、也不要推 GitHub**——gitee 仓库会自动同步到 GitHub 并触发其 CI
-- 本机 gh 凭据（wyler1）对 GitHub 仓库只有读权限，直接推会 403
+- **只推送到 GitHub 的 `origin`**。将当前分支推送到远端同名分支，使用 `git push origin HEAD`。
+- 使用具有仓库写权限的 GitHub 凭据。
 
 ## Git Commit 规范
 
