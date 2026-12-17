@@ -4,6 +4,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import ElementPlus from 'element-plus'
 import { effectScope, reactive } from 'vue'
 import { useChat, newThread } from '../useChat'
+import WorkbenchAnswer from '../WorkbenchAnswer.vue'
 import Pilot from '../Pilot.vue'
 import Workspace from '../index.vue'
 import { ACCESS_CHANGED } from '@/api/modules/wealth-advisor'
@@ -77,15 +78,15 @@ describe('财富工作台', () => {
     try {
       expect(page.get('nav [aria-current]').text()).toBe('工作台')
       expect(page.get('option[value="agent"]').text()).toBe('工作台')
-      expect(page.findAll('.feature-strip a')).toHaveLength(3)
+      expect(page.findAll('.feature-grid a')).toHaveLength(3)
       expect(page.get('.stock').attributes('href')).toContain('tab=stock-analysis')
-      expect(page.get('.feature-list').text()).toContain('Wealth Pilot')
-      expect(page.get('.feature-list').text()).not.toContain('财富智库')
+      expect(page.get('.feature-grid').text()).toContain('Wealth Pilot')
+      expect(page.get('.feature-grid').text()).not.toContain('财富智库')
       tabs.pop()
       window.dispatchEvent(new Event(ACCESS_CHANGED))
       await flushPromises()
-      expect(page.findAll('.feature-strip a')).toHaveLength(1)
-      await page.get('.feature-strip a').trigger('click')
+      expect(page.findAll('.feature-grid a')).toHaveLength(1)
+      await page.get('.feature-grid a').trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.query.tab).toBe('research')
       expect(page.text()).toContain('智能投研分析')
@@ -97,7 +98,7 @@ describe('财富工作台', () => {
   it('试用功能支持多选、去重、移除和手动编辑，提交时携带引用', async () => {
     const { page, request } = await open(['agent'], 'agent')
     try {
-      expect(page.find('.feature-strip').exists()).toBe(false)
+      expect(page.find('.feature-grid').exists()).toBe(false)
       const cards = page.findAll('.trial-grid button')
       expect(cards).toHaveLength(3)
       await cards[0].trigger('click')
@@ -125,6 +126,80 @@ describe('财富工作台', () => {
     } finally {
       page.unmount()
     }
+  })
+  it('工作台保留中断前的回答和工具状态，支持重试和空回复', async () => {
+    const { page, request } = await open(['agent'], 'agent')
+    try {
+      const events = [
+        { event: 'tool_use', tool_call_id: '1', name: '行情' },
+        {
+          event: 'content_delta',
+          delta: '## 市场\n\n|涨幅|跌幅|\n|---|---|\n|+2%|-1%|\n\n> 风险提示\n\n来源：演示',
+        },
+        { event: 'error', error: '接口超时' },
+      ]
+      request.mockResolvedValueOnce(
+        new Response(events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('')),
+      )
+      await page.get('textarea').setValue('市场表现')
+      await page.get('[title="发送"]').trigger('click')
+      await flushPromises()
+      expect(page.find('.prompts').exists()).toBe(false)
+      expect(page.get('article summary').text()).toContain('失败')
+      expect(page.get('.table-wrap .up').text()).toBe('+2%')
+      expect(page.get('.table-wrap .down').text()).toBe('-1%')
+      expect(page.get('.callout-warn').text()).toContain('风险提示')
+      expect(page.get('.src-list').text()).toContain('演示')
+      expect(page.get('article [role="alert"]').text()).toContain('本次请求未能完成，请稍后重试。')
+      expect(page.text()).not.toContain('接口超时')
+      request.mockResolvedValueOnce(new Response('data: {"event":"done"}\n\n'))
+      await page
+        .findAll('.reply-foot button')
+        .find((button) => button.text() === '重试')!
+        .trigger('click')
+      await flushPromises()
+      expect(request.mock.calls[2][1].body).toEqual(request.mock.calls[1][1].body)
+      expect(page.findAll('article')).toHaveLength(1)
+      expect(page.get('article .state').text()).toContain('未获取到有效内容，可换个问法或指定数据来源重试。')
+      expect(page.find('article [role="alert"]').exists()).toBe(false)
+    } finally {
+      page.unmount()
+    }
+  })
+  it('连续结构化增量与文本混排，保留先后顺序', async () => {
+    const { page, request } = await open(['agent'], 'agent')
+    try {
+      const chunks = [
+        '开头',
+        { type: 'heading', level: 2, text: '市场' },
+        [{ type: 'callout', tone: 'tip', text: '示例' }],
+        '结尾',
+      ]
+      request.mockResolvedValueOnce(
+        new Response(
+          chunks
+            .map((delta) => 'data: ' + JSON.stringify({ event: 'content_delta', delta }) + '\n\n')
+            .join('') + 'data: {"event":"done"}\n\n',
+        ),
+      )
+      await page.get('textarea').setValue('测试')
+      await page.get('[title="发送"]').trigger('click')
+      await flushPromises()
+      expect(page.get('.answer').text()).toBe('开头市场示例结尾')
+      expect(page.get('.answer h2').text()).toBe('市场')
+      expect(page.get('.callout-tip').text()).toBe('示例')
+    } finally {
+      page.unmount()
+    }
+  })
+  it('超过 1200 字符的回答在生成结束后再折叠', async () => {
+    const answer = mount(WorkbenchAnswer, { props: { text: '例'.repeat(1201), streaming: true } })
+    expect(answer.find('details').exists()).toBe(false)
+    await answer.setProps({ streaming: false })
+    expect(answer.get('details').element.open).toBe(false)
+    await answer.setProps({ text: '例'.repeat(1200) })
+    expect(answer.find('details').exists()).toBe(false)
+    answer.unmount()
   })
   it('快捷问题先填入，确认发送才调用同域 SSE，隔离会话并安全展示 Markdown', async () => {
     const { page, request } = await open(['agent', 'research'], 'agent')

@@ -156,6 +156,11 @@ export async function loadThreadMessages(threadId: string): Promise<Array<{ role
 
 /* ========== 聊天 SSE 流式接口 ========== */
 
+// 结构化增量独占一段，避免连续对象或前后文本拼成无效 JSON。
+function answerChunk(value: unknown): string {
+  return typeof value === 'string' ? value : '\n\n' + JSON.stringify(value) + '\n\n'
+}
+
 /** 流式请求的通用回调 */
 export interface ChatStreamHandlers {
   /** 收到文本块（SSE chunk） */
@@ -218,8 +223,8 @@ async function consumeChatStream(
         // 财富顾问：处理模式提示
         if (event.status === 'mode' && typeof event.mode === 'string') {
           handlers.onMode?.(event.mode)
-        } else if (typeof event.chunk === 'string') {
-          handlers.onChunk?.(event.chunk)
+        } else if (event.chunk != null) {
+          handlers.onChunk?.(answerChunk(event.chunk))
         }
         if (event.done) return
       }
@@ -341,13 +346,13 @@ export async function agentChatStream(
             if (typeof event.session_id === 'string') handlers?.onSession?.(event.session_id)
             break
           case 'content_delta':
-            if (typeof event.delta === 'string') handlers?.onChunk?.(event.delta)
+            if (event.delta != null) handlers?.onChunk?.(answerChunk(event.delta))
             break
           case 'tool_use':
             handlers?.onToolUse?.({
               tool_call_id: String(event.tool_call_id),
               name: String(event.name),
-              label: String(event.label),
+              label: String(event.label || event.name || '数据源'),
               args: (event.args as Record<string, unknown>) || {},
             })
             break
@@ -355,7 +360,7 @@ export async function agentChatStream(
             handlers?.onToolResult?.({
               tool_call_id: String(event.tool_call_id),
               name: String(event.name),
-              label: String(event.label),
+              label: String(event.label || event.name || '数据源'),
               is_error: Boolean(event.is_error),
               preview: typeof event.preview === 'string' ? event.preview : '',
             })

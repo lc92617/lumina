@@ -13,6 +13,8 @@ export interface Message {
   role: string
   content: string
   tools?: Tool[]
+  error?: boolean
+  completedAt?: number
 }
 export function newThread() {
   const id: string =
@@ -94,8 +96,8 @@ export function useChat(scene: Scene, thread: Thread) {
           (report) => {
             if (!signal.aborted) answer.content = report
           },
-          (error) => {
-            if (!signal.aborted) answer.content = '流式分析出错：' + error
+          () => {
+            if (!signal.aborted) answer.error = true
           },
           signal,
         )
@@ -130,12 +132,18 @@ export function useChat(scene: Scene, thread: Thread) {
           while (pending && !signal.aborted) await new Promise((resolve) => setTimeout(resolve, 25))
         } finally {
           clearInterval(timer)
+          if (!signal.aborted && pending) answer.content += pending
         }
       }
-      if (!answer.content && !answer.tools?.length) answer.content = '本次未生成内容，请重试或换个问法'
-    } catch (e) {
-      if (!signal.aborted) answer.content += '\n请求失败：' + (e instanceof Error ? e.message : '请稍后重试')
+    } catch {
+      if (!signal.aborted) {
+        answer.error = true
+        answer.tools?.forEach((tool) => {
+          if (tool.status === '运行中') tool.status = '失败'
+        })
+      }
     } finally {
+      if (!signal.aborted) answer.completedAt = Date.now()
       if (active === controller) {
         busy.value = false
         active = undefined

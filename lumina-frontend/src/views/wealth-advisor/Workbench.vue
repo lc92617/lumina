@@ -6,7 +6,7 @@ import { examplePrompts, trialTools, type WorkspaceTab } from './scenes'
 import WorkbenchFeatures from './WorkbenchFeatures.vue'
 
 const props = defineProps<{ allowed: WorkspaceTab[]; chatting: boolean; busy: boolean }>()
-const emit = defineEmits<{ send: [message: string]; stop: []; reset: [] }>()
+const emit = defineEmits<{ send: [message: string]; stop: [] }>()
 const editor = useTemplateRef<InputInstance>('editor')
 const draft = shallowRef('')
 // 引用以用户可编辑的原文为准，手动删除 @名称 时同步取消卡片选中。
@@ -42,9 +42,11 @@ function onEnter(event: KeyboardEvent) {
 <template>
   <section class="workbench" :class="{ chatting }" :role="chatting ? 'region' : 'main'" aria-label="工作台">
     <div v-if="!chatting" class="welcome">
-      <img src="./pilot/stock/huitou-ai.png" width="44" height="44" alt="" />
-      <h1>慧投-智能投顾 AI 助手</h1>
-      <p>基于专业的金融数据与投研资讯服务能力，提供数据查询、个股及市场分析等专业支持。</p>
+      <div class="hero">
+        <img src="./pilot/stock/huitou-ai.png" width="44" height="44" alt="" />
+        <h1>慧投-智能投顾 AI 助手</h1>
+      </div>
+      <p>基于专业金融数据与投研资讯，为你提供个股、市场与产品分析支持</p>
     </div>
     <div class="ask">
       <div v-if="mentions.length" class="mentions">
@@ -82,22 +84,18 @@ function onEnter(event: KeyboardEvent) {
           </svg>
         </button>
       </div>
-      <div class="prompts">
+      <div v-if="!chatting" class="prompts">
         <button
-          v-for="(prompt, i) in examplePrompts.agent"
+          v-for="prompt in examplePrompts.agent"
           :key="prompt"
           :disabled="busy"
           @click="fill([...mentions, prompt].join(' '))"
         >
-          <b>0{{ i + 1 }}</b>{{ prompt }}
+          <b aria-hidden="true">✦</b>{{ prompt }}
         </button>
       </div>
     </div>
-    <div v-if="chatting" class="chat-head">
-      对话中
-      <button @click="emit('reset')">← 返回首页</button>
-    </div>
-    <WorkbenchFeatures v-else :allowed="allowed" :mentions="mentions" @reference="reference" />
+    <WorkbenchFeatures v-if="!chatting" :allowed="allowed" :mentions="mentions" @reference="reference" />
   </section>
 </template>
 
@@ -108,7 +106,7 @@ function onEnter(event: KeyboardEvent) {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 38px 20px var(--lumina-spacing-2xl);
+  padding: 48px 20px var(--lumina-spacing-2xl);
   font-size: var(--lumina-font-size-sm);
   line-height: 1.6;
   color: var(--lumina-text-secondary);
@@ -118,27 +116,35 @@ function onEnter(event: KeyboardEvent) {
 }
 .welcome {
   text-align: center;
-  margin-bottom: 20px;
+  margin-bottom: 26px;
+  .hero {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
   img {
     display: block;
-    margin: 0 auto 11px;
+    box-shadow: var(--lumina-shadow-md);
     padding: 7px;
     border-radius: var(--lumina-radius-lg);
-    background: var(--workbench-soft);
+    background: var(--lumina-bg-card);
   }
   h1 {
-    font-size: 19px;
+    font-size: clamp(19px, 5vw, 25px);
+    letter-spacing: -0.5px;
     line-height: 1.6;
     font-weight: 700;
-    margin-bottom: 7px;
+    margin: 0;
   }
   p {
     font-size: 12.5px;
-    line-height: 1.8;
+    line-height: 1.7;
+    margin-top: 10px;
   }
 }
 .ask {
-  max-width: 900px;
+  max-width: 820px;
   margin: auto;
 }
 button {
@@ -166,7 +172,7 @@ button:focus-visible {
   button {
     border-radius: var(--lumina-radius-full);
     font-size: 11.5px;
-    padding: 5px 10px;
+    padding: 6px 12px;
   }
 }
 .mentions {
@@ -178,14 +184,18 @@ button:focus-visible {
 }
 .composer {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: var(--lumina-spacing-sm) var(--lumina-spacing-sm) var(--lumina-spacing-sm) var(--lumina-spacing-md);
+  align-items: flex-end;
+  gap: 12px;
+  > svg {
+    margin-bottom: 11px;
+    color: var(--lumina-primary-light);
+  }
+  padding: 9px 9px 9px 17px;
   background: var(--lumina-bg-card);
-  box-shadow: var(--lumina-shadow-sm);
+  box-shadow: var(--lumina-shadow-md);
   color: var(--workbench-link);
   border: 1px solid var(--lumina-border);
-  border-radius: var(--lumina-radius-lg);
+  border-radius: var(--lumina-radius-xl);
   &:focus-within {
     border-color: var(--lumina-primary-light);
     box-shadow: var(--lumina-shadow-glow);
@@ -204,9 +214,9 @@ button:focus-visible {
   :deep(.el-textarea__inner) {
     background: transparent;
     box-shadow: none;
-    padding: 0;
-    font-size: 12.5px;
-    line-height: 22px;
+    padding: 8px 0;
+    font-size: 13.5px;
+    line-height: 24px;
     &::placeholder {
       color: var(--lumina-text-secondary);
     }
@@ -214,14 +224,14 @@ button:focus-visible {
   button {
     justify-content: center;
     flex: none;
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
     border-radius: 10px;
     color: var(--lumina-text-on-brand);
-    background: var(--lumina-primary);
+    background: var(--lumina-accent);
+    box-shadow: var(--lumina-shadow-sm);
     &:disabled {
-      background: var(--lumina-primary-light);
-      opacity: var(--lumina-disabled-opacity);
+      cursor: not-allowed;
     }
     &:enabled:hover {
       background: var(--lumina-primary-dark);
@@ -232,7 +242,7 @@ button:focus-visible {
   }
 }
 .prompts {
-  margin-top: 11px;
+  margin-top: 14px;
   justify-content: center;
   button {
     background: var(--lumina-bg-card);
@@ -249,32 +259,22 @@ button:focus-visible {
     font-weight: 600;
   }
 }
-.chatting {
-  flex: none;
-  max-height: 50%;
-  padding-block: var(--lumina-spacing-lg) 0;
-}
-.chat-head {
-  max-width: 720px;
-  margin: var(--lumina-spacing-md) auto 0;
-  display: flex;
-  justify-content: space-between;
-}
+
 @media (max-width: 768px) {
   .workbench {
-    padding: var(--lumina-spacing-lg) 12px;
+    padding: 24px 12px;
   }
-  .chatting {
-    padding-block: var(--lumina-spacing-md) 0;
+  .welcome p {
+    font-size: 11.5px;
   }
-  .chatting .prompts {
-    flex-wrap: nowrap;
-    justify-content: start;
-    overflow-x: auto;
-    scrollbar-width: none;
-    button {
-      flex: none;
-    }
+}
+.chatting {
+  flex: none;
+  width: min(100%, 912px);
+  margin-inline: auto;
+  padding: 12px 16px 16px;
+  .ask {
+    max-width: none;
   }
 }
 </style>

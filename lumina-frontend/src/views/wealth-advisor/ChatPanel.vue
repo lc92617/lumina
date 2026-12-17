@@ -46,14 +46,29 @@ watch(
   },
   { immediate: true },
 )
+function retryMessage(index: number) {
+  if (index === props.thread.messages.length - 1) return retry()
+  const previous = props.thread.messages[index - 1]
+  if (previous?.role === 'user') void send(previous.content)
+}
+function scrollToEnd() {
+  if (scroll.value) scroll.value.scrollTop = scroll.value.scrollHeight
+}
+function trackScroll() {
+  const el = scroll.value
+  if (el) follow = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+}
+let follow = true
 watch(
   () => [
     props.thread.messages.length,
     props.thread.messages.at(-1)?.content,
     stages.value.map((s) => s.status),
+    busy.value,
+    props.thread.messages.at(-1)?.tools?.map((t) => t.status),
   ],
-  () => {
-    if (scroll.value) scroll.value.scrollTop = scroll.value.scrollHeight
+  ([count], [previous]) => {
+    if (guide.value || follow || count !== previous) scrollToEnd()
   },
   { flush: 'post' },
 )
@@ -72,16 +87,13 @@ window.addEventListener('keydown', keyboard)
 onUnmounted(() => window.removeEventListener('keydown', keyboard))
 </script>
 <template>
-  <Workbench
-    v-if="scene === 'agent'"
-    :allowed="allowed"
-    :chatting="thread.messages.length > 0"
-    :busy="busy"
-    @send="send"
-    @stop="stop"
-    @reset="$emit('reset')"
-  />
-  <main v-if="guide || thread.messages.length" ref="scroll" class="scroll">
+  <div v-if="!guide && thread.messages.length" class="chat-head">
+    <button @click="$emit('reset')">← 返回首页</button>
+    <b>慧投 AI 助手</b>
+    <span role="status">{{ busy ? '生成中…' : '等待提问' }}</span>
+    <button class="latest" @click="scrollToEnd">↓ 最新消息</button>
+  </div>
+  <main v-if="guide || thread.messages.length" ref="scroll" class="scroll" @scroll="trackScroll">
     <section v-if="guide && !thread.messages.length" class="welcome">
       <div class="glass">
         <el-icon class="badge" :size="28"><component :is="guide.icon" /></el-icon>
@@ -110,16 +122,24 @@ onUnmounted(() => window.removeEventListener('keydown', keyboard))
         v-for="(message, i) in thread.messages"
         :key="i"
         :message="message"
+        :workbench="!guide"
         :busy="busy"
         :last="i === thread.messages.length - 1"
-        @retry="retry"
+        @retry="retryMessage(i)"
       />
       <div v-if="busy && scene === 'research'" class="glass">
         <p v-for="stage in stages" :key="stage.key">{{ stage.name }} · {{ stage.status }}</p>
       </div>
-      <small v-if="scene === 'agent'">AI 生成内容仅供参考，不构成投资建议</small>
     </div>
   </main>
+  <Workbench
+    v-if="scene === 'agent'"
+    :allowed="allowed"
+    :chatting="thread.messages.length > 0"
+    :busy="busy"
+    @send="send"
+    @stop="stop"
+  />
   <footer v-if="guide">
     <div class="wide">
       <div v-if="scene === 'research'" class="options">
@@ -172,10 +192,54 @@ onUnmounted(() => window.removeEventListener('keydown', keyboard))
   <RiskQuiz v-if="quiz" @close="quiz = false" />
 </template>
 <style scoped lang="scss">
-.conversation {
-  max-width: 720px;
-  margin: auto;
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100% - 32px, 880px);
+  margin-inline: auto;
+  min-height: 54px;
+  font-size: 13px;
+  button {
+    padding: 6px 10px;
+    background: var(--lumina-bg-card);
+  }
+  b::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--lumina-success);
+    margin-right: 8px;
+  }
+  span {
+    font-size: 11px;
+    color: var(--lumina-text-secondary);
+  }
+  .latest {
+    margin-left: auto;
+  }
 }
+.conversation {
+  max-width: 860px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+@media (max-width: 440px) {
+  .chat-head {
+    gap: 6px;
+    span {
+      display: none;
+    }
+    button {
+      padding: 6px;
+    }
+  }
+}
+
 .welcome {
   max-width: 448px;
   margin: 48px auto 24px;
