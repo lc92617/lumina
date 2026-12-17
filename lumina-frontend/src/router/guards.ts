@@ -14,11 +14,6 @@ export function setupRouterGuards(router: Router) {
   router.beforeEach((to, _from, next) => {
     NProgress.start()
 
-    // 设置页面标题
-    if (to.meta?.title) {
-      document.title = `${to.meta.title} - ${import.meta.env.VITE_APP_TITLE}`
-    }
-
     // 检查是否需要认证
     if (to.meta?.requiresAuth !== false) {
       const userStore = useUserStore()
@@ -47,7 +42,10 @@ export function setupRouterGuards(router: Router) {
   })
 
   // 后置守卫
-  router.afterEach(() => {
+  router.afterEach((to, _from, failure) => {
+    if (!failure && to.meta?.title) {
+      document.title = `${to.meta.title} - ${import.meta.env.VITE_APP_TITLE}`
+    }
     NProgress.done()
   })
 

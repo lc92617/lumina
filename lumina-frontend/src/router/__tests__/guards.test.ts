@@ -38,7 +38,7 @@ describe('router guards', () => {
     userStore.userInfo = null
 
     const next = vi.fn()
-    router.runGuard(mockRoute('/dashboard', { requiresAuth: true }), next)
+    router.runGuard(mockRoute('/', { requiresAuth: true }), next)
 
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ path: '/login' }))
   })
@@ -52,7 +52,7 @@ describe('router guards', () => {
     userStore.userInfo = { userId: 1, username: 'admin', permissions: [] }
 
     const next = vi.fn()
-    router.runGuard(mockRoute('/dashboard', { requiresAuth: true }), next)
+    router.runGuard(mockRoute('/profile', { requiresAuth: true }), next)
 
     expect(next).toHaveBeenCalledWith()
   })

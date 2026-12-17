@@ -2,6 +2,7 @@
  * 路由模块
  */
 import type { AppRouteRecordRaw } from '@/types/router'
+import { useUserStore } from '@/stores'
 
 // 基础路由（不需要认证）
 export const basicRoutes: AppRouteRecordRaw[] = [
@@ -49,6 +50,7 @@ export const agentRoutes: AppRouteRecordRaw[] = [
     path: '/',
     name: 'Dashboard',
     component: () => import('@/views/dashboard/index.vue'),
+    beforeEnter: () => useUserStore().canViewDashboard || '/profile',
     meta: {
       title: '仪表盘',
       icon: 'Odometer',

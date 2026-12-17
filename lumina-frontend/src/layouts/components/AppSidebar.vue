@@ -42,6 +42,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore, useUserStore } from '@/stores'
+import type { MenuVO } from '@/api/modules/menu'
 import { WEALTH_ADVISOR_PATH } from '@/utils/app-redirect'
 import { useI18n } from 'vue-i18n'
 import { localizeTitle as translateTitle } from '@/utils'
@@ -82,17 +83,6 @@ onMounted(() => {
 })
 onUnmounted(() => window.removeEventListener('resize', updateViewport))
 
-interface MenuVO {
-  name?: string
-  path: string
-  title?: string
-  icon?: string
-  redirect?: string
-  permission?: string
-  keepAlive?: boolean
-  children?: MenuVO[]
-}
-
 const localizeTitle = (title?: string): string => {
   return translateTitle(title, t)
 }
@@ -128,14 +118,18 @@ watch(() => userStore.token, async (token, _previous, onCleanup) => {
   }
 }, { immediate: true })
 
+const dashboardPaths = new Set(['/', '/dashboard'])
+
 const menuList = computed<MenuVO[]>(() => {
-  const dashboard: MenuVO = {
-    name: 'Dashboard',
-    path: '/',
-    title: t('menu.dashboard'),
-    icon: 'Odometer'
+  // 首页入口由当前账号的角色决定，避免动态菜单重复添加。
+  const menus = userStore.menus.flatMap(menu => {
+    if (!menu.children?.length) return dashboardPaths.has(menu.path) ? [] : [menu]
+    const children = menu.children.filter(child => !dashboardPaths.has(resolvePath(menu.path, child.path)))
+    return children.length ? [{ ...menu, children }] : []
+  })
+  if (userStore.canViewDashboard) {
+    menus.unshift({ name: 'Dashboard', path: '/', title: t('menu.dashboard'), icon: 'Odometer' })
   }
-  const menus = [dashboard, ...(userStore.menus as MenuVO[] || [])]
   if (workspaceAccess.value === true) {
     menus.push({ name: 'WealthAdvisor', path: '/apps/wealth-advisor', title: t('menu.wealthAdvisor'), icon: 'TrendCharts' })
   }

@@ -8,6 +8,8 @@ import { login as loginApi, getUserInfo, logout as logoutApi } from '@/api/modul
 import { setToken, removeToken } from '@/utils'
 import { getUserMenus, type MenuVO } from '@/api/modules/menu'
 
+const dashboardRoles = new Set(['SUPER_ADMIN', 'SYSTEM_ADMIN', 'TENANT_ADMIN'])
+
 export const useUserStore = defineStore('user', () => {
   const token = ref<string>('')
   const userInfo = ref<UserInfo | null>(null)
@@ -17,6 +19,11 @@ export const useUserStore = defineStore('user', () => {
    * 是否已登录
    */
   const isLoggedIn = computed(() => !!token.value)
+
+  const canViewDashboard = computed(() => {
+    const roles = userInfo.value?.roles
+    return Array.isArray(roles) && roles.some(role => dashboardRoles.has(role))
+  })
 
   /**
    * 登录
@@ -74,6 +81,7 @@ export const useUserStore = defineStore('user', () => {
     userInfo,
     menus,
     isLoggedIn,
+    canViewDashboard,
     login,
     loadMenus,
     getUserInfoAction,

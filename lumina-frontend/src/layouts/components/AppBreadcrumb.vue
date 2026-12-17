@@ -1,7 +1,9 @@
 <template>
   <div class="app-breadcrumb">
     <el-breadcrumb separator="/">
-      <el-breadcrumb-item :to="{ path: '/' }">{{ t('menu.dashboard') }}</el-breadcrumb-item>
+      <el-breadcrumb-item v-if="userStore.canViewDashboard" :to="{ path: '/' }">
+        {{ t('menu.dashboard') }}
+      </el-breadcrumb-item>
       <el-breadcrumb-item
         v-for="item in breadcrumbList"
         :key="item.path"
@@ -17,14 +19,15 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useUserStore } from '@/stores'
 
 const { t } = useI18n()
 const route = useRoute()
+const userStore = useUserStore()
 
-const breadcrumbList = computed(() => {
-  const matched = route.matched.filter((item) => item.meta?.title)
-  return matched.slice(1)
-})
+const breadcrumbList = computed(() =>
+  route.matched.filter(item => item.meta?.title && item.name !== 'Dashboard')
+)
 </script>
 
 <style scoped lang="scss">
