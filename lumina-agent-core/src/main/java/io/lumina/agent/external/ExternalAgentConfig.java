@@ -32,6 +32,9 @@ public class ExternalAgentConfig implements Serializable {
     /** 协议：通用 HTTP/JSON */
     public static final String PROTOCOL_HTTP_JSON = "HTTP_JSON";
 
+    /** 由 Pi 发起轮次，Lumina 提供共享服务。 */
+    public static final String PROTOCOL_PI_RUNTIME = "PI_RUNTIME";
+
     /** 认证方式：Authorization: Bearer {key} */
     public static final String AUTH_BEARER = "BEARER";
 
@@ -49,6 +52,9 @@ public class ExternalAgentConfig implements Serializable {
 
     /** 协议（{@link #PROTOCOL_A2A} / {@link #PROTOCOL_HTTP_JSON}） */
     private String protocol;
+
+    private Long runtimeProviderId;
+    private String runtimePromptName;
 
     /** 目标端点 */
     private String endpoint;

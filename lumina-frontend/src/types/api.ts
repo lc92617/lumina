@@ -43,8 +43,10 @@ export interface LlmConfig {
  * 外部 Agent 调用配置（与后端 ExternalAgentConfigDTO 对齐，不含凭据）
  */
 export interface ExternalAgentConfigDTO {
-  protocol: 'A2A' | 'HTTP_JSON'
-  endpoint: string
+  protocol: 'A2A' | 'HTTP_JSON' | 'PI_RUNTIME'
+  endpoint?: string
+  runtimeProviderId?: number
+  runtimePromptName?: string
   method?: string
   authStyle?: 'BEARER' | 'API_KEY_HEADER' | 'NONE'
   headers?: Record<string, string>

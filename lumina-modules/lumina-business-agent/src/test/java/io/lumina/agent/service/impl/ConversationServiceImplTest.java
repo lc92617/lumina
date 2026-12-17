@@ -3,6 +3,7 @@ package io.lumina.agent.service.impl;
 import io.lumina.agent.infrastructure.entity.ConversationDO;
 import io.lumina.agent.infrastructure.mapper.ConversationMapper;
 import io.lumina.agent.infrastructure.mapper.MessageMapper;
+import io.lumina.agent.infrastructure.mapper.PiRuntimeTurnMapper;
 import io.lumina.agent.manager.MemoryManager;
 import io.lumina.common.core.BaseContext;
 import io.lumina.common.exception.BusinessException;
@@ -12,10 +13,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -40,6 +44,9 @@ class ConversationServiceImplTest {
 
     @Mock
     private MemoryManager memoryManager;
+
+    @Mock
+    private PiRuntimeTurnMapper piRuntimeTurnMapper;
 
     @AfterEach
     void tearDown() {
@@ -94,5 +101,41 @@ class ConversationServiceImplTest {
 
         assertThatThrownBy(() -> conversationService.listMessages("nonexistent", 1, 10))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void refusesPiConversationAccessForAnotherUserInSameTenant() {
+        ReflectionTestUtils.setField(conversationService, "piAgentId", 100L);
+        BaseContext.setTenantId(1L);
+        BaseContext.setUserId(20L);
+        when(conversationMapper.selectOne(any())).thenReturn(piConversation());
+
+        assertThatThrownBy(() -> conversationService.deleteByUuid("pi-conversation"))
+                .isInstanceOf(BusinessException.class);
+        verifyNoInteractions(piRuntimeTurnMapper, messageMapper);
+    }
+
+    @Test
+    void deletingOwnedPiConversationAlsoPurgesItsTurns() {
+        ReflectionTestUtils.setField(conversationService, "piAgentId", 100L);
+        BaseContext.setTenantId(1L);
+        BaseContext.setUserId(10L);
+        when(conversationMapper.selectOne(any())).thenReturn(piConversation());
+
+        conversationService.deleteByUuid("pi-conversation");
+
+        verify(conversationMapper).deleteById(5L);
+        verify(piRuntimeTurnMapper).purgeConversation(5L, 1L);
+        verify(messageMapper).delete(any());
+    }
+
+    private static ConversationDO piConversation() {
+        ConversationDO conversation = new ConversationDO();
+        conversation.setConversationId(5L);
+        conversation.setConversationUuid("pi-conversation");
+        conversation.setAgentId(100L);
+        conversation.setTenantId(1L);
+        conversation.setUserId(10L);
+        return conversation;
     }
 }

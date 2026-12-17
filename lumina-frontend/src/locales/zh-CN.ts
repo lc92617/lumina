@@ -317,6 +317,8 @@ export default {
       externalConfig: '外部 Agent 配置',
       protocol: '协议',
       protocolRequired: '请选择协议',
+      protocolPiRuntime: 'Pi 共享运行时',
+      runtimePromptRequired: '请输入已发布的 Prompt 名称',
       protocolA2aDesc: 'A2A JSON-RPC 委派，自动轮询任务终态',
       protocolHttpDesc: '通用 HTTP/JSON 模板调用',
       endpoint: '端点',

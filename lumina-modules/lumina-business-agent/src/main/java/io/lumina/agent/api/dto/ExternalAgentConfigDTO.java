@@ -26,6 +26,10 @@ public class ExternalAgentConfigDTO implements Serializable {
     /** 协议：A2A / HTTP_JSON */
     private String protocol;
 
+    /** Pi 运行时引用的 Lumina 模型供应商与 Prompt。 */
+    private Long runtimeProviderId;
+    private String runtimePromptName;
+
     /** 目标端点 */
     private String endpoint;
 

@@ -24,6 +24,13 @@ public interface ReflectiveMemoryService {
     void extractAndSave(Long userId, Long agentId, String conversationId,
                         String userMessage, String assistantReply);
 
+    /** 持久化队列使用结果判断是否需要重试。 */
+    default boolean tryExtractAndSave(Long userId, Long agentId, String conversationId,
+                                      String userMessage, String assistantReply) {
+        extractAndSave(userId, agentId, conversationId, userMessage, assistantReply);
+        return true;
+    }
+
     /**
      * 获取用户的长期记忆（按重要度 + 时间排序）
      *

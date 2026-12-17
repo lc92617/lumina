@@ -68,13 +68,19 @@ public class ReflectiveMemoryServiceImpl implements ReflectiveMemoryService {
     @Override
     public void extractAndSave(Long userId, Long agentId, String conversationId,
                                 String userMessage, String assistantReply) {
+        tryExtractAndSave(userId, agentId, conversationId, userMessage, assistantReply);
+    }
+
+    @Override
+    public boolean tryExtractAndSave(Long userId, Long agentId, String conversationId,
+                                      String userMessage, String assistantReply) {
         LuminaAgentProperties.ReflectiveConfig config = agentProperties.getMemory().getReflective();
         if (!config.isEnabled()) {
-            return;
+            return true;
         }
 
         if (userId == null || userMessage == null || assistantReply == null) {
-            return;
+            return true;
         }
 
         // 截断过长的对话内容（控制 Token 消耗）
@@ -88,14 +94,14 @@ public class ReflectiveMemoryServiceImpl implements ReflectiveMemoryService {
             String llmResponse = callLlm(prompt);
 
             if (llmResponse == null || llmResponse.isBlank()) {
-                return;
+                return false;
             }
 
             // 解析 JSON 提取事实
             List<String> facts = parseFacts(llmResponse, config.getMaxFactLength());
             if (facts.isEmpty()) {
                 log.debug("反思记忆提取: 无值得记忆的内容, conversation={}", conversationId);
-                return;
+                return true;
             }
 
             // 去重：查出现有记忆内容
@@ -104,7 +110,7 @@ public class ReflectiveMemoryServiceImpl implements ReflectiveMemoryService {
             Long tenantId = BaseContext.getTenantId() != null ? BaseContext.getTenantId() : 0L;
             int saved = 0;
             for (String fact : facts) {
-                if (existingContents.contains(fact)) {
+                if (!existingContents.add(fact)) {
                     continue; // 简单文本去重
                 }
                 LongTermMemoryDO memory = new LongTermMemoryDO();
@@ -123,9 +129,10 @@ public class ReflectiveMemoryServiceImpl implements ReflectiveMemoryService {
             if (saved > 0) {
                 log.info("反思记忆提取成功: conversation={}, 新增 {} 条事实", conversationId, saved);
             }
-
+            return true;
         } catch (Exception e) {
             log.warn("反思记忆提取失败（不影响主流程）: conversation={}, error={}", conversationId, e.getMessage());
+            return false;
         }
     }
 

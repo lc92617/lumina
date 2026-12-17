@@ -62,7 +62,7 @@
           <el-button link type="primary" @click="handleView(row)">{{ t('common.view') }}</el-button>
           <el-button link type="primary" @click="handleEdit(row)">{{ t('common.edit') }}</el-button>
           <el-button link type="success" @click="handleExportBundle(row)">{{ t('share.exportBundle') }}</el-button>
-          <el-button v-if="row.external" link type="warning" :loading="externalLoading" @click="handleTestExternal(row)">
+          <el-button v-if="row.external && getExternalProtocol(row) !== 'PI_RUNTIME'" link type="warning" :loading="externalLoading" @click="handleTestExternal(row)">
             {{ t('agent.externalTest') }}
           </el-button>
           <el-button

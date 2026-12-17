@@ -35,7 +35,7 @@
       <template v-else>
         <div class="prompt-header">
           <el-tag type="info" size="small">{{ t('agent.promptFallback') }}</el-tag>
-          <span>prompts/{{ promptName }}.txt</span>
+          <span v-if="!piRuntime">prompts/{{ promptName }}.txt</span>
         </div>
         <div class="prompt-desc">
           {{ t('agent.form.promptNotFound', { name: promptName }) }}
@@ -43,7 +43,7 @@
       </template>
     </el-card>
 
-    <el-card class="chat-card" shadow="never">
+    <el-card v-if="!piRuntime" class="chat-card" shadow="never">
       <template #header>
         <span>{{ t('agent.form.chatExecution') }}</span>
       </template>
@@ -51,7 +51,7 @@
       <el-alert v-else-if="agentId && status !== 1" :title="t('agent.form.agentDisabled')" type="warning" :closable="false" />
     </el-card>
 
-    <el-card class="task-card" shadow="never">
+    <el-card v-if="!piRuntime" class="task-card" shadow="never">
       <template #header>
         <span>{{ t('agent.form.backgroundTask') }}</span>
       </template>
@@ -171,7 +171,9 @@ const usageDays = ref(30)
 const toolUsage = ref<AgentToolUsageVO | null>(null)
 let taskSseController: AbortController | undefined
 
-const promptName = computed(() => agentType.value.toLowerCase())
+const piRuntime = ref(false)
+const piPromptName = ref('')
+const promptName = computed(() => piRuntime.value ? piPromptName.value : agentType.value.toLowerCase())
 
 const loadAgentDetail = async () => {
   const id = Number(route.params.id)
@@ -184,6 +186,15 @@ const loadAgentDetail = async () => {
     agentId.value = agent.agentId
     agentName.value = agent.agentName
     agentType.value = agent.agentType
+    if (agent.external && agent.externalConfig) {
+      try {
+        const config = JSON.parse(agent.externalConfig)
+        piRuntime.value = config.protocol === 'PI_RUNTIME'
+        piPromptName.value = config.runtimePromptName || ''
+      } catch {
+        piRuntime.value = false
+      }
+    }
     status.value = agent.status
     description.value = agent.description || ''
     createTime.value = agent.createTime

@@ -974,6 +974,11 @@ public class AgentServiceImpl implements AgentService {
             }
         }
 
+        if (config.getExternalConfig() != null
+                && ExternalAgentConfig.PROTOCOL_PI_RUNTIME.equals(config.getExternalConfig().getProtocol())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Pi 投顾 Agent 请通过财富工作台执行");
+        }
+
         // 解析 Agent 的工具列表
         if (StringUtils.hasText(agent.getTools())) {
             AgentConfig.ToolConfig toolConfig = new AgentConfig.ToolConfig();

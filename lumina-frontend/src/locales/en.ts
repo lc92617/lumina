@@ -348,6 +348,8 @@ export default {
       taskDescRequired: 'Please enter a task description',
       taskUuid: 'Task UUID',
       error: 'Error',
+      protocolPiRuntime: 'Pi shared runtime',
+      runtimePromptRequired: 'Enter the name of a published prompt',
       protocolA2aDesc: 'A2A JSON-RPC delegation with task polling',
     }
   },

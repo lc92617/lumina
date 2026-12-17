@@ -253,3 +253,7 @@ Vue 个股 AI 分析以 **Wealth Pilot 原版视觉与交互完整还原** 为�
 **Vue 实现边界**
 
 个股 AI 分析使用 `pilot/stock/StockReport.vue` 加载 JSON 快照，`StockDocument.vue` 在同一滚动容器渲染八个锚点，`StockSwitcher.vue` 管理换股。报告采用原版 Chart.js 4.4.7 的本地模块与项目 ECharts，样式限定在报告容器。换股及离开页面时释放订阅、图表和请求。客户持仓入口继续使用独立的 `pilot/Report.vue`。不得依赖 iframe、React 服务或服务端 HTML 来完成 Vue 个股报告渲染。
+
+## Pi 共享运行时表单
+
+Pi 模式沿用 External Agent 的表单和工具选择器，显示模型供应商、Prompt 名称和适用的工具。

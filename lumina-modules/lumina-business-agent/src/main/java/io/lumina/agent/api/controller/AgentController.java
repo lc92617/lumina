@@ -268,7 +268,9 @@ public class AgentController {
         agent.setDescription(dto.getDescription());
 
         // tools: List<String> → 逗号分隔 String
-        if (dto.getTools() != null && !dto.getTools().isEmpty()) {
+        if (dto.getTools() != null && (!dto.getTools().isEmpty()
+                || (dto.getExternalConfig() != null
+                && io.lumina.agent.external.ExternalAgentConfig.PROTOCOL_PI_RUNTIME.equals(dto.getExternalConfig().getProtocol())))) {
             agent.setTools(String.join(",", dto.getTools()));
         }
 

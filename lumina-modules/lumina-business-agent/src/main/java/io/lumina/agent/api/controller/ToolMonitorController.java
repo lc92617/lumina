@@ -5,6 +5,7 @@ import io.lumina.agent.monitor.ToolCircuitBreaker;
 import io.lumina.agent.monitor.ToolInvocationRecord;
 import io.lumina.agent.monitor.ToolInvocationRecorder;
 import io.lumina.agent.tool.ToolDefinition;
+import io.lumina.agent.infrastructure.external.WealthAdvisorTools;
 import io.lumina.common.core.R;
 import jakarta.validation.constraints.Min;
 import lombok.extern.slf4j.Slf4j;
@@ -50,13 +51,11 @@ public class ToolMonitorController {
     @Operation(summary = "查询已注册工具定义")
     @GetMapping
     public R<List<ToolVO>> tools() {
-        if (toolManager == null) {
-            return R.success(Collections.emptyList());
-        }
-        return R.success(toolManager.getAllTools().stream()
-                .filter(ToolDefinition::isEnabled)
-                .map(ToolVO::from)
-                .toList());
+        java.util.stream.Stream<ToolVO> registered = toolManager == null ? java.util.stream.Stream.empty()
+                : toolManager.getAllTools().stream().filter(ToolDefinition::isEnabled).map(ToolVO::from);
+        var wealth = java.util.Arrays.stream(WealthAdvisorTools.values())
+                .map(tool -> new ToolVO(tool.toolName(), tool.label(), tool.description(), "wealth", true));
+        return R.success(java.util.stream.Stream.concat(registered, wealth).toList());
     }
 
     /**
@@ -129,13 +128,14 @@ public class ToolMonitorController {
         return R.success();
     }
 
-    public record ToolVO(String name, String label, String description, String category) {
+    public record ToolVO(String name, String label, String description, String category, boolean piRuntime) {
         private static ToolVO from(ToolDefinition definition) {
             return new ToolVO(
                     definition.getName(),
                     definition.getName(),
                     definition.getDescription(),
-                    definition.getCategory()
+                    definition.getCategory(),
+                    definition.getName().startsWith("mcp__") && Boolean.TRUE.equals(definition.getReadOnlyHint())
             );
         }
     }

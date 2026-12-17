@@ -195,7 +195,7 @@
         <el-form-item :label="t('agent.form.availableTools')">
           <el-checkbox-group v-model="selectedTools">
             <el-checkbox
-              v-for="tool in availableTools"
+              v-for="tool in availableTools.filter(item => item.category !== 'wealth')"
               :key="tool.name"
               :label="tool.name"
               :value="tool.name"
@@ -238,6 +238,7 @@
 
           <el-form-item :label="t('agent.form.protocol')" prop="externalConfig.protocol">
             <el-select v-model="formData.externalConfig.protocol" style="width: 100%">
+              <el-option :label="t('agent.form.protocolPiRuntime')" value="PI_RUNTIME" />
               <el-option label="A2A" value="A2A">
                 <span>A2A</span>
                 <span style="color: var(--lumina-text-muted); font-size: 12px; margin-left: 10px">
@@ -253,6 +254,33 @@
             </el-select>
           </el-form-item>
 
+          <template v-if="isPiRuntime">
+            <el-form-item :label="t('agent.form.provider')" prop="externalConfig.runtimeProviderId">
+              <el-select v-model="formData.externalConfig.runtimeProviderId" filterable style="width: 100%">
+                <el-option
+                  v-for="provider in runtimeProviders"
+                  :key="provider.id"
+                  :label="`${provider.name} · ${provider.defaultModel}`"
+                  :value="provider.id"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('agent.form.runtimePrompt')" prop="externalConfig.runtimePromptName">
+              <el-input v-model.trim="formData.externalConfig.runtimePromptName" />
+            </el-form-item>
+            <el-form-item :label="t('agent.form.availableTools')">
+              <el-checkbox-group v-model="selectedTools">
+                <el-checkbox
+                  v-for="tool in availableTools.filter(item => item.piRuntime)"
+                  :key="tool.name"
+                  :value="tool.name"
+                >
+                  {{ tool.label }}
+                </el-checkbox>
+              </el-checkbox-group>
+            </el-form-item>
+          </template>
+          <template v-else>
           <el-form-item :label="t('agent.form.endpoint')" prop="externalConfig.endpoint">
             <el-input
               v-model="formData.externalConfig.endpoint"
@@ -372,6 +400,7 @@
               style="width: 100%"
             />
           </el-form-item>
+          </template>
         </template>
 
         <el-divider content-position="left">{{ t('agent.form.advancedConfig') }}</el-divider>
@@ -416,6 +445,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { Delete, Plus } from '@element-plus/icons-vue'
 import { createAgent, updateAgent, getAgent } from '@/api/modules/agent'
 import { getActivePrompt, type PromptVO } from '@/api/modules/prompt'
+import { getLlmProviderList, type LlmProviderVO } from '@/api/modules/llm-provider'
 import { getTools, type ToolDefinitionVO } from '@/api/modules/tools'
 import { listKnowledgeBases } from '@/api/modules/knowledge-base'
 import type { CreateAgentDTO, UpdateAgentDTO, ExternalAgentConfigDTO } from '@/types/api'
@@ -462,6 +492,8 @@ const formData = reactive({
   // 外部 Agent 配置（仅 agentType='External' 时提交）
   externalConfig: {
     protocol: 'HTTP_JSON',
+    runtimeProviderId: undefined as number | undefined,
+    runtimePromptName: '',
     endpoint: '',
     method: 'POST',
     authStyle: 'BEARER',
@@ -481,6 +513,19 @@ const selectedKbIds = ref<number[]>([])
 const promptName = computed(() => (isExternal.value ? '' : formData.agentType.toLowerCase()))
 
 const isExternal = computed(() => formData.agentType === 'External')
+const isPiRuntime = computed(() => isExternal.value && formData.externalConfig.protocol === 'PI_RUNTIME')
+const runtimeProviders = ref<LlmProviderVO[]>([])
+
+watch(isPiRuntime, async enabled => {
+  if (!enabled) return
+  try {
+    const response = await getLlmProviderList()
+    runtimeProviders.value = response.data
+  } catch {
+    ElMessage.error(t('agent.form.loadDetailFail'))
+  }
+})
+
 
 // 外部 Agent 凭据回显（仅掩码，不回显明文）
 const hasExternalApiKey = ref(false)
@@ -544,6 +589,12 @@ const formRules: FormRules = {
   'externalConfig.protocol': [
     { required: true, message: () => t('agent.form.protocolRequired'), trigger: 'change' }
   ],
+  'externalConfig.runtimeProviderId': [
+    { required: true, message: () => t('agent.form.providerRequired'), trigger: 'change' }
+  ],
+  'externalConfig.runtimePromptName': [
+    { required: true, message: () => t('agent.form.runtimePromptRequired'), trigger: 'blur' }
+  ],
   'externalConfig.endpoint': [
     { required: true, message: () => t('agent.form.endpointRequired'), trigger: 'blur' }
   ],
@@ -588,6 +639,8 @@ const loadAgentDetail = async () => {
       try {
         const cfg = JSON.parse(agent.externalConfig) as ExternalAgentConfigDTO
         formData.externalConfig.protocol = cfg.protocol || 'HTTP_JSON'
+        formData.externalConfig.runtimeProviderId = cfg.runtimeProviderId
+        formData.externalConfig.runtimePromptName = cfg.runtimePromptName || ''
         formData.externalConfig.endpoint = cfg.endpoint || ''
         formData.externalConfig.method = cfg.method || 'POST'
         formData.externalConfig.authStyle = cfg.authStyle || 'BEARER'
@@ -620,7 +673,19 @@ const handleSubmit = async () => {
       try {
         // 准备提交数据
         let submitData: any
-        if (isExternal.value) {
+        if (isPiRuntime.value) {
+          submitData = {
+            agentName: formData.agentName,
+            agentType: formData.agentType,
+            description: formData.description,
+            tools: selectedTools.value,
+            externalConfig: {
+              protocol: 'PI_RUNTIME',
+              runtimeProviderId: formData.externalConfig.runtimeProviderId,
+              runtimePromptName: formData.externalConfig.runtimePromptName
+            }
+          }
+        } else if (isExternal.value) {
           // 外部 Agent：不提交 llmConfig / tools / 知识库（后端 null 跳过更新）
           const externalConfig: ExternalAgentConfigDTO = {
             protocol: formData.externalConfig.protocol as ExternalAgentConfigDTO['protocol'],

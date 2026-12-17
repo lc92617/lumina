@@ -37,6 +37,7 @@ export interface BreakerState {
 }
 
 export interface ToolDefinitionVO {
+  piRuntime?: boolean
   name: string
   label: string
   description: string | null
