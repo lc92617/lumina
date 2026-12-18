@@ -8,7 +8,7 @@ import { tabs, SCENE_GUIDES, type Tab, type Scene } from './scenes'
 import { newThread, type Thread } from './useChat'
 import ChatPanel from './ChatPanel.vue'
 import HistoryDrawer from './HistoryDrawer.vue'
-const Integrations = defineAsyncComponent(() => import('./Integrations.vue'))
+const ToolCatalogDrawer = defineAsyncComponent(() => import('@/components/tools/ToolCatalogDrawer.vue'))
 const FearGreed = defineAsyncComponent(() => import('./FearGreed.vue'))
 const Pilot = defineAsyncComponent(() => import('./Pilot.vue'))
 const backToPlatform = `返回${import.meta.env.VITE_APP_TITLE}`
@@ -189,10 +189,10 @@ void refresh()
               settings = false
             }
           "
-          >智能体集成管理</el-button
+          >工具目录</el-button
         >
       </el-drawer>
-      <Integrations v-if="manage && canManage" @close="manage = false" />
+      <ToolCatalogDrawer v-if="manage && canManage" @close="manage = false" />
     </template>
   </div>
 </template>

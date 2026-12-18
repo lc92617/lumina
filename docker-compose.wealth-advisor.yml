@@ -37,13 +37,8 @@ services:
   wealth-advisor-agent-server:
     build: ./ai-wealth-advisor-agent/agent-server
     restart: unless-stopped
-    env_file: ${WEALTH_ADVISOR_AGENT_ENV_FILE:-${WEALTH_ADVISOR_ENV_FILE:-./ai-wealth-advisor-agent/.env}}
+    env_file: ${WEALTH_ADVISOR_AGENT_ENV_FILE:-./ai-wealth-advisor-agent/agent-server/.env}
     environment:
-      BACKEND_URL: http://wealth-advisor-backend:8002
       WEALTH_ADVISOR_PROXY_KEY: ${WEALTH_ADVISOR_PROXY_KEY:?Set the Gateway-to-Wealth Advisor secret}
-      WEALTH_ADVISOR_GATEWAY_URL: http://gateway:8080
       LUMINA_PI_RUNTIME_AGENT_ID: ${LUMINA_PI_RUNTIME_AGENT_ID:?Set the Lumina Pi Agent ID}
-    depends_on:
-      wealth-advisor-backend:
-        condition: service_healthy
     networks: [lumina-network]

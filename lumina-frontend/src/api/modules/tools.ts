@@ -37,7 +37,7 @@ export interface BreakerState {
 }
 
 export interface ToolDefinitionVO {
-  piRuntime?: boolean
+  runtimes: ("NATIVE" | "PI")[]
   name: string
   label: string
   description: string | null
@@ -62,4 +62,23 @@ export function getBreakerStates() {
 
 export function clearToolInvocations() {
   return request.delete<R<void>>('/api/v1/tools/invocations')
+}
+
+export interface ToolCatalogConfig {
+  name: string
+  label: string
+  description: string
+  category: string
+  kind: 'WORKFLOW' | 'MCP' | 'FLOW' | 'KNOWLEDGE'
+  parameters: Record<string, unknown>
+  config: Record<string, unknown>
+  enabled: boolean
+}
+
+export function listToolCatalog() {
+  return request.get<R<ToolCatalogConfig[]>>('/api/v1/tools/catalog')
+}
+
+export function saveToolCatalogEntry(name: string, config: Omit<ToolCatalogConfig, 'name'>) {
+  return request.put<R<void>>('/api/v1/tools/catalog/' + encodeURIComponent(name), config)
 }

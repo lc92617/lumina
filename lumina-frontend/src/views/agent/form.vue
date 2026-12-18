@@ -195,7 +195,7 @@
         <el-form-item :label="t('agent.form.availableTools')">
           <el-checkbox-group v-model="selectedTools">
             <el-checkbox
-              v-for="tool in availableTools.filter(item => item.category !== 'wealth')"
+              v-for="tool in availableTools.filter(item => item.runtimes?.includes('NATIVE'))"
               :key="tool.name"
               :label="tool.name"
               :value="tool.name"
@@ -271,7 +271,7 @@
             <el-form-item :label="t('agent.form.availableTools')">
               <el-checkbox-group v-model="selectedTools">
                 <el-checkbox
-                  v-for="tool in availableTools.filter(item => item.piRuntime)"
+                  v-for="tool in availableTools.filter(item => item.runtimes?.includes('PI'))"
                   :key="tool.name"
                   :value="tool.name"
                 >

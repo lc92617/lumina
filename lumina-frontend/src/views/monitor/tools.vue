@@ -3,10 +3,28 @@
     <div class="page-header">
       <h2>{{ t('monitor.title') }}</h2>
       <div class="actions">
+        <el-button v-if="permission.hasRole('SUPER_ADMIN')" @click="manageCatalog = true">
+          管理工具目录
+        </el-button>
         <el-button @click="loadAll" :loading="loading">{{ t('common.refresh') }}</el-button>
         <el-button type="danger" plain @click="handleClear">{{ t('monitor.clearRecords') }}</el-button>
       </div>
     </div>
+
+    <el-card shadow="never" class="section-card">
+      <template #header>工具目录</template>
+      <el-table :data="catalog" v-loading="loading" stripe size="small" row-key="name">
+        <el-table-column prop="label" label="工具" min-width="140" />
+        <el-table-column prop="name" label="标识" min-width="150" />
+        <el-table-column prop="category" label="分类" min-width="110" />
+        <el-table-column label="执行器" min-width="140">
+          <template #default="{ row }">
+            {{ row.runtimes.map((runtime: string) => runtime === 'NATIVE' ? 'Lumina' : 'Pi').join(' / ') }}
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+    <ToolCatalogDrawer v-if="manageCatalog" @close="closeCatalog" />
 
     <!-- 调用统计 -->
     <el-card shadow="never" class="section-card">
@@ -80,8 +98,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import ToolCatalogDrawer from '@/components/tools/ToolCatalogDrawer.vue'
+import { usePermissionStore } from '@/stores'
 import {
   getToolStats,
+  getTools,
+  type ToolDefinitionVO,
   getToolInvocations,
   getBreakerStates,
   clearToolInvocations,
@@ -92,6 +114,9 @@ import {
 
 const { t } = useI18n()
 
+const permission = usePermissionStore()
+const manageCatalog = ref(false)
+const catalog = ref<ToolDefinitionVO[]>([])
 const loading = ref(false)
 const statsMap = ref<Record<string, ToolStats>>({})
 const invocations = ref<ToolInvocation[]>([])
@@ -111,11 +136,13 @@ const formatTime = (ts: number) => new Date(ts).toLocaleString()
 const loadAll = async () => {
   loading.value = true
   try {
-    const [s, i, b] = await Promise.all([
+    const [tools, s, i, b] = await Promise.all([
+      getTools(),
       getToolStats(),
       getToolInvocations(50),
       getBreakerStates()
     ])
+    catalog.value = tools.data || []
     statsMap.value = s.data || {}
     invocations.value = i.data || []
     breakers.value = b.data || {}
@@ -124,6 +151,11 @@ const loadAll = async () => {
   } finally {
     loading.value = false
   }
+}
+
+function closeCatalog() {
+  manageCatalog.value = false
+  void loadAll()
 }
 
 const handleClear = async () => {

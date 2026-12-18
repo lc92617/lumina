@@ -5,7 +5,8 @@ import io.lumina.agent.monitor.ToolCircuitBreaker;
 import io.lumina.agent.monitor.ToolInvocationRecord;
 import io.lumina.agent.monitor.ToolInvocationRecorder;
 import io.lumina.agent.tool.ToolDefinition;
-import io.lumina.agent.infrastructure.external.WealthAdvisorTools;
+import io.lumina.agent.service.ToolCatalogService;
+import lombok.RequiredArgsConstructor;
 import io.lumina.common.core.R;
 import jakarta.validation.constraints.Min;
 import lombok.extern.slf4j.Slf4j;
@@ -29,12 +30,15 @@ import io.swagger.v3.oas.annotations.Operation;
  * @since 1.1.0
  */
 @Slf4j
+@RequiredArgsConstructor
 @Tag(name = "工具监控", description = "工具调用统计、调用记录与熔断器状态")
 @RestController
 @RequirePermission("monitor")
 @RequestMapping("/api/v1/tools")
 @Validated
 public class ToolMonitorController {
+
+    private final ToolCatalogService toolCatalogService;
 
     @Autowired(required = false)
     private ToolInvocationRecorder recorder;
@@ -51,11 +55,19 @@ public class ToolMonitorController {
     @Operation(summary = "查询已注册工具定义")
     @GetMapping
     public R<List<ToolVO>> tools() {
-        java.util.stream.Stream<ToolVO> registered = toolManager == null ? java.util.stream.Stream.empty()
-                : toolManager.getAllTools().stream().filter(ToolDefinition::isEnabled).map(ToolVO::from);
-        var wealth = java.util.Arrays.stream(WealthAdvisorTools.values())
-                .map(tool -> new ToolVO(tool.toolName(), tool.label(), tool.description(), "wealth", true));
-        return R.success(java.util.stream.Stream.concat(registered, wealth).toList());
+        var catalog = new LinkedHashMap<String, ToolVO>();
+        if (toolManager != null) {
+            toolManager.getAllTools().stream().filter(ToolDefinition::isEnabled)
+                    .forEach(tool -> catalog.put(tool.getName(), ToolVO.from(tool)));
+        }
+        toolCatalogService.listEffective().stream().filter(ToolCatalogService.ToolSummary::enabled)
+                .forEach(tool -> {
+                    List<String> runtimes = catalog.containsKey(tool.name())
+                            ? List.of("NATIVE", "PI") : List.of("PI");
+                    catalog.put(tool.name(),
+                            new ToolVO(tool.name(), tool.label(), tool.description(), tool.category(), runtimes));
+                });
+        return R.success(List.copyOf(catalog.values()));
     }
 
     /**
@@ -128,14 +140,14 @@ public class ToolMonitorController {
         return R.success();
     }
 
-    public record ToolVO(String name, String label, String description, String category, boolean piRuntime) {
+    public record ToolVO(String name, String label, String description, String category, List<String> runtimes) {
         private static ToolVO from(ToolDefinition definition) {
             return new ToolVO(
                     definition.getName(),
                     definition.getName(),
                     definition.getDescription(),
                     definition.getCategory(),
-                    definition.getName().startsWith("mcp__") && Boolean.TRUE.equals(definition.getReadOnlyHint())
+                    List.of("NATIVE")
             );
         }
     }
