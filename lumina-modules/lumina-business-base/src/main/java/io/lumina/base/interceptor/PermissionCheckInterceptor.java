@@ -5,6 +5,7 @@ import io.lumina.base.annotation.RequireRole;
 import io.lumina.common.core.BaseContext;
 import io.lumina.common.core.ErrorCode;
 import io.lumina.common.exception.BusinessException;
+import io.lumina.framework.web.PermissionChecks;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
@@ -35,50 +36,17 @@ public class PermissionCheckInterceptor implements HandlerInterceptor {
 
         HandlerMethod handlerMethod = (HandlerMethod) handler;
 
-        // 2. 获取方法/类上的注解（同时支持 common 和 base 两个包路径）
-        RequirePermission requirePermission = handlerMethod.getMethodAnnotation(RequirePermission.class);
-        if (requirePermission == null) {
-            // 尝试 common 包的注解（agent 模块使用）
-            io.lumina.common.annotation.RequirePermission commonPerm =
-                    handlerMethod.getMethodAnnotation(io.lumina.common.annotation.RequirePermission.class);
-            if (commonPerm != null) {
-                requirePermission = new RequirePermission() {
-                    @Override public String[] value() { return commonPerm.value(); }
-                    @Override public boolean requireAll() { return commonPerm.requireAll(); }
-                    @Override public Class<RequirePermission> annotationType() { return RequirePermission.class; }
-                };
-            }
-        }
-        // 类级别 common 注解
-        if (requirePermission == null) {
-            io.lumina.common.annotation.RequirePermission classPerm =
-                    handlerMethod.getBeanType().getAnnotation(io.lumina.common.annotation.RequirePermission.class);
-            if (classPerm != null) {
-                requirePermission = new RequirePermission() {
-                    @Override public String[] value() { return classPerm.value(); }
-                    @Override public boolean requireAll() { return classPerm.requireAll(); }
-                    @Override public Class<RequirePermission> annotationType() { return RequirePermission.class; }
-                };
-            }
-        }
         RequireRole requireRole = handlerMethod.getMethodAnnotation(RequireRole.class);
-
-        // 3. 如果没有权限或角色注解，直接放行
-        if (requirePermission == null && requireRole == null) {
-            return true;
-        }
-
-        // 4. 校验角色
         if (requireRole != null) {
             checkRole(requireRole);
         }
 
-        // 5. 校验权限
+        RequirePermission requirePermission = handlerMethod.getMethodAnnotation(RequirePermission.class);
         if (requirePermission != null) {
-            checkPermission(requirePermission);
+            PermissionChecks.check(requirePermission.value(), requirePermission.requireAll());
+        } else {
+            PermissionChecks.check(handlerMethod);
         }
-
-        // 6. 校验通过，放行
         return true;
     }
 
@@ -108,39 +76,5 @@ public class PermissionCheckInterceptor implements HandlerInterceptor {
         }
 
         log.debug("角色校验通过: {}", Arrays.toString(requiredRoles));
-    }
-
-    /**
-     * 校验权限
-     */
-    private void checkPermission(RequirePermission requirePermission) {
-        String[] requiredPermissions = requirePermission.value();
-        if (requiredPermissions.length == 0) {
-            return;
-        }
-
-        // 超级管理员拥有所有权限
-        if (BaseContext.isSuperAdmin()) {
-            log.debug("超级管理员，权限校验通过");
-            return;
-        }
-
-        String[] userPermissions = BaseContext.getPermissions();
-        if (userPermissions == null || userPermissions.length == 0) {
-            throw new BusinessException(ErrorCode.PERMISSION_DENIED, "没有权限，无权访问");
-        }
-
-        // 检查是否拥有所需权限
-        boolean hasPermission = requirePermission.requireAll() ?
-                // 需要拥有所有权限
-                Arrays.stream(requiredPermissions).allMatch(required -> Arrays.stream(userPermissions).anyMatch(userPermission -> userPermission.equals(required))) :
-                // 拥有任一权限即可
-                Arrays.stream(requiredPermissions).anyMatch(required -> Arrays.stream(userPermissions).anyMatch(userPermission -> userPermission.equals(required)));
-
-        if (!hasPermission) {
-            throw new BusinessException(ErrorCode.PERMISSION_DENIED, "权限不足，需要权限: " + String.join(", ", requiredPermissions));
-        }
-
-        log.debug("权限校验通过: {}", Arrays.toString(requiredPermissions));
     }
 }

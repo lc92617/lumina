@@ -220,6 +220,7 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-lumina_redis_password}
+      LUMINA_JWT_SECRET: ${LUMINA_JWT_SECRET:-}
       JAVA_OPTS: -Xms512m -Xmx512m
     volumes:
       - ./logs/agent-service:/app/logs

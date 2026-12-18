@@ -199,6 +199,12 @@ public class RedisCacheManager {
         log.debug("缓存权限快照: userId={}", userId);
     }
 
+    /** 读取 Gateway 和业务服务共用的权限快照。 */
+    public String getPermissionSnapshot(Long userId) {
+        RBucket<String> bucket = redissonClient.getBucket(PERM_SNAPSHOT_KEY_PREFIX + userId, StringCodec.INSTANCE);
+        return bucket.get();
+    }
+
     /**
      * 删除用户权限快照
      *

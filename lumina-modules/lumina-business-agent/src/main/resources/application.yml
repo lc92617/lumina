@@ -21,3 +21,7 @@ spring:
 
   config:
     import: optional:nacos:lumina-agent-service.yaml
+
+lumina:
+  jwt:
+    secret-key: ${LUMINA_JWT_SECRET:}
