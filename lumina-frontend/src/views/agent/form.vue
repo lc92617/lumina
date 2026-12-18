@@ -80,8 +80,7 @@
           />
         </el-form-item>
 
-        <!-- LLM / 工具 / 知识库配置：外部 Agent 无 LLM，全部隐藏 -->
-        <template v-if="!isExternal">
+        <template v-if="!isExternal || isPiRuntime">
         <el-divider content-position="left">{{ t('agent.form.llmConfig') }}</el-divider>
 
         <el-form-item :label="t('agent.form.provider')" prop="llmConfig.provider">
@@ -91,8 +90,8 @@
             style="width: 100%"
           >
             <el-option :label="t('agent.form.providerOpenai')" value="openai" />
-            <el-option :label="t('agent.form.providerAnthropic')" value="anthropic" />
-            <el-option :label="t('agent.form.providerAzure')" value="azure" />
+            <el-option v-if="!isPiRuntime" :label="t('agent.form.providerAnthropic')" value="anthropic" />
+            <el-option v-if="!isPiRuntime" :label="t('agent.form.providerAzure')" value="azure" />
             <el-option :label="t('agent.form.providerQwen')" value="qwen" />
             <el-option :label="t('agent.form.providerZhipu')" value="zhipu" />
           </el-select>
@@ -109,7 +108,7 @@
           <el-input
             v-model="formData.llmConfig.apiKey"
             type="password"
-            :placeholder="t('agent.form.apiKeyPlaceholder')"
+            :placeholder="isPiRuntime && hasExternalApiKey ? t('agent.form.apiKeyKeepTip', { masked: apiKeyMasked }) : t('agent.form.apiKeyPlaceholder')"
             show-password
           />
         </el-form-item>
@@ -175,6 +174,9 @@
           />
         </el-form-item>
 
+        </template>
+
+        <template v-if="!isExternal">
         <!-- Provider Failover 配置 -->
         <el-divider content-position="left">{{ t('agent.form.failoverConfig') }}</el-divider>
         <div v-for="(fp, i) in formData.llmConfig.fallbackProviders" :key="i" class="fallback-row">
@@ -255,18 +257,27 @@
           </el-form-item>
 
           <template v-if="isPiRuntime">
-            <el-form-item :label="t('agent.form.provider')" prop="externalConfig.runtimeProviderId">
-              <el-select v-model="formData.externalConfig.runtimeProviderId" filterable style="width: 100%">
-                <el-option
-                  v-for="provider in runtimeProviders"
-                  :key="provider.id"
-                  :label="`${provider.name} · ${provider.defaultModel}`"
-                  :value="provider.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('agent.form.runtimePrompt')" prop="externalConfig.runtimePromptName">
-              <el-input v-model.trim="formData.externalConfig.runtimePromptName" />
+            <el-form-item :label="t('agent.runtimePrompt')" prop="externalConfig.runtimePromptName">
+              <div class="runtime-prompt-field">
+                <el-select
+                  v-model="formData.externalConfig.runtimePromptName"
+                  filterable
+                  :loading="runtimePromptsLoading"
+                  :placeholder="t('agent.form.runtimePromptPlaceholder')"
+                  :no-data-text="t('agent.form.runtimePromptEmpty')"
+                >
+                  <el-option
+                    v-if="currentRuntimePromptUnavailable"
+                    :label="t('agent.form.runtimePromptUnavailable', { name: formData.externalConfig.runtimePromptName })"
+                    :value="formData.externalConfig.runtimePromptName"
+                    disabled
+                  />
+                  <el-option v-for="name in runtimePromptNames" :key="name" :label="name" :value="name" />
+                </el-select>
+                <el-button v-if="runtimePromptsFailed" link type="primary" @click="loadRuntimePromptNames">
+                  {{ t('agent.form.runtimePromptRetry') }}
+                </el-button>
+              </div>
             </el-form-item>
             <el-form-item :label="t('agent.form.availableTools')">
               <el-checkbox-group v-model="selectedTools">
@@ -444,8 +455,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { Delete, Plus } from '@element-plus/icons-vue'
 import { createAgent, updateAgent, getAgent } from '@/api/modules/agent'
-import { getActivePrompt, type PromptVO } from '@/api/modules/prompt'
-import { getLlmProviderList, type LlmProviderVO } from '@/api/modules/llm-provider'
+import { getActivePrompt, listActivePromptNames, type PromptVO } from '@/api/modules/prompt'
 import { getTools, type ToolDefinitionVO } from '@/api/modules/tools'
 import { listKnowledgeBases } from '@/api/modules/knowledge-base'
 import type { CreateAgentDTO, UpdateAgentDTO, ExternalAgentConfigDTO } from '@/types/api'
@@ -492,7 +502,6 @@ const formData = reactive({
   // 外部 Agent 配置（仅 agentType='External' 时提交）
   externalConfig: {
     protocol: 'HTTP_JSON',
-    runtimeProviderId: undefined as number | undefined,
     runtimePromptName: '',
     endpoint: '',
     method: 'POST',
@@ -514,22 +523,35 @@ const promptName = computed(() => (isExternal.value ? '' : formData.agentType.to
 
 const isExternal = computed(() => formData.agentType === 'External')
 const isPiRuntime = computed(() => isExternal.value && formData.externalConfig.protocol === 'PI_RUNTIME')
-const runtimeProviders = ref<LlmProviderVO[]>([])
-
-watch(isPiRuntime, async enabled => {
-  if (!enabled) return
-  try {
-    const response = await getLlmProviderList()
-    runtimeProviders.value = response.data
-  } catch {
-    ElMessage.error(t('agent.form.loadDetailFail'))
-  }
-})
-
-
-// 外部 Agent 凭据回显（仅掩码，不回显明文）
 const hasExternalApiKey = ref(false)
 const apiKeyMasked = ref('')
+const runtimePromptNames = ref<string[]>([])
+const runtimePromptsLoading = ref(false)
+const runtimePromptsFailed = ref(false)
+const runtimePromptsLoaded = ref(false)
+const currentRuntimePromptUnavailable = computed(() => {
+  const name = formData.externalConfig.runtimePromptName
+  return runtimePromptsLoaded.value && name && !runtimePromptNames.value.includes(name)
+})
+
+async function loadRuntimePromptNames() {
+  if (runtimePromptsLoading.value) return
+  runtimePromptsLoading.value = true
+  runtimePromptsFailed.value = false
+  try {
+    const { data } = await listActivePromptNames()
+    runtimePromptNames.value = data
+    runtimePromptsLoaded.value = true
+  } catch {
+    runtimePromptsFailed.value = true
+  } finally {
+    runtimePromptsLoading.value = false
+  }
+}
+
+watch(isPiRuntime, enabled => {
+  if (enabled) void loadRuntimePromptNames()
+})
 
 // headers 行（key/value）→ 提交时转为 Record
 function toHeaderRows(map?: Record<string, string>) {
@@ -584,16 +606,31 @@ const formRules: FormRules = {
     { required: true, message: () => t('agent.form.modelNameRequired'), trigger: 'blur' }
   ],
   'llmConfig.apiKey': [
-    { required: true, message: () => t('agent.form.apiKeyRequired'), trigger: 'blur' }
+    { validator: (_rule, value, callback) => {
+      if (value?.trim() || (isPiRuntime.value && hasExternalApiKey.value)) callback()
+      else callback(new Error(t('agent.form.apiKeyRequired')))
+    }, trigger: 'blur' }
+  ],
+  'llmConfig.baseUrl': [
+    { validator: (_rule, value, callback) => {
+      if (!isPiRuntime.value || value?.trim()) callback()
+      else callback(new Error(t('agent.form.baseUrlPlaceholder')))
+    }, trigger: 'blur' }
   ],
   'externalConfig.protocol': [
     { required: true, message: () => t('agent.form.protocolRequired'), trigger: 'change' }
   ],
-  'externalConfig.runtimeProviderId': [
-    { required: true, message: () => t('agent.form.providerRequired'), trigger: 'change' }
-  ],
   'externalConfig.runtimePromptName': [
-    { required: true, message: () => t('agent.form.runtimePromptRequired'), trigger: 'blur' }
+    {
+      required: true,
+      validator: (_rule, value, callback) => {
+        if (!value) callback(new Error(t('agent.form.runtimePromptRequired')))
+        else if (runtimePromptsLoaded.value && !runtimePromptNames.value.includes(value)) {
+          callback(new Error(t('agent.form.runtimePromptUnavailable', { name: value })))
+        } else callback()
+      },
+      trigger: 'change'
+    }
   ],
   'externalConfig.endpoint': [
     { required: true, message: () => t('agent.form.endpointRequired'), trigger: 'blur' }
@@ -618,7 +655,11 @@ const loadAgentDetail = async () => {
 
     // 加载 LLM 配置
     if (agent.llmConfig) {
-      Object.assign(formData.llmConfig, agent.llmConfig)
+      const config = typeof agent.llmConfig === 'string' ? JSON.parse(agent.llmConfig) : agent.llmConfig
+      Object.assign(formData.llmConfig, config, {
+        provider: config.modelType ?? config.provider ?? formData.llmConfig.provider,
+        apiKey: '',
+      })
     }
 
     // 加载工具列表
@@ -639,7 +680,6 @@ const loadAgentDetail = async () => {
       try {
         const cfg = JSON.parse(agent.externalConfig) as ExternalAgentConfigDTO
         formData.externalConfig.protocol = cfg.protocol || 'HTTP_JSON'
-        formData.externalConfig.runtimeProviderId = cfg.runtimeProviderId
         formData.externalConfig.runtimePromptName = cfg.runtimePromptName || ''
         formData.externalConfig.endpoint = cfg.endpoint || ''
         formData.externalConfig.method = cfg.method || 'POST'
@@ -679,9 +719,9 @@ const handleSubmit = async () => {
             agentType: formData.agentType,
             description: formData.description,
             tools: selectedTools.value,
+            llmConfig: formData.llmConfig,
             externalConfig: {
               protocol: 'PI_RUNTIME',
-              runtimeProviderId: formData.externalConfig.runtimeProviderId,
               runtimePromptName: formData.externalConfig.runtimePromptName
             }
           }
@@ -797,6 +837,9 @@ watch(() => formData.agentType, () => {
 
 <style scoped lang="scss">
 .agent-form-page {
+  .runtime-prompt-field {
+    width: 100%;
+  }
   .form-tip {
     font-size: 12px;
     color: var(--lumina-text-muted);

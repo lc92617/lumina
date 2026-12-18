@@ -402,6 +402,7 @@ export const promptRoutes: AppRouteRecordRaw[] = [
 export const skillRoutes: AppRouteRecordRaw[] = [
   {
     path: '/skill',
+    alias: '/skill/list',
     name: 'Skill',
     component: () => import('@/views/skill/index.vue'),
     meta: {

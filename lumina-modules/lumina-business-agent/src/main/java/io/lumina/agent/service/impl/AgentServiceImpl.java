@@ -6,6 +6,8 @@ import io.lumina.agent.domain.model.Agent;
 import io.lumina.agent.engine.AgentExecutionEngine;
 import io.lumina.agent.external.A2aClient;
 import io.lumina.agent.external.ExternalAgentCard;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.lumina.agent.external.ExternalAgentConfig;
 import io.lumina.agent.external.ExternalAgentExecutor;
 import io.lumina.agent.external.ExternalAgentOutcome;
@@ -172,6 +174,8 @@ public class AgentServiceImpl implements AgentService {
         agent.validateName();
         agent.validateType();
 
+        securePiModelCredential(agent);
+
         // 转换为 DO 并持久化
         AgentDO agentDO = toDO(agent);
         agentMapper.insert(agentDO);
@@ -230,6 +234,8 @@ public class AgentServiceImpl implements AgentService {
         existingAgent.validateName();
         existingAgent.validateType();
 
+        securePiModelCredential(existingAgent);
+
         // 持久化到数据库
         AgentDO agentDO = toDO(existingAgent);
         agentMapper.updateById(agentDO);
@@ -237,6 +243,29 @@ public class AgentServiceImpl implements AgentService {
         log.info("Agent 更新成功: id={}", agentId);
         agentExecutionEngine.evictCache(agentId);
         return existingAgent;
+    }
+
+    private void securePiModelCredential(Agent agent) {
+        if (!agent.isExternal() || !StringUtils.hasText(agent.getExternalConfig())
+                || !StringUtils.hasText(agent.getLlmConfig())) {
+            return;
+        }
+        try {
+            if (!ExternalAgentConfig.PROTOCOL_PI_RUNTIME.equals(
+                    objectMapper.readTree(agent.getExternalConfig()).path("protocol").asText())) {
+                return;
+            }
+            if (!(objectMapper.readTree(agent.getLlmConfig()) instanceof ObjectNode llmConfig)) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "Pi Agent 的模型配置须为 JSON 对象");
+            }
+            var apiKey = llmConfig.remove("apiKey");
+            if (apiKey != null && apiKey.isTextual() && StringUtils.hasText(apiKey.asText())) {
+                agent.setApiKeyFromPlain(apiKey.asText());
+            }
+            agent.setLlmConfig(objectMapper.writeValueAsString(llmConfig));
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Pi Agent 的模型配置格式错误");
+        }
     }
 
     @Override

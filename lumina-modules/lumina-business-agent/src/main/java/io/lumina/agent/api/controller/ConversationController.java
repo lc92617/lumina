@@ -79,6 +79,7 @@ public class ConversationController {
             return R.fail("运行中转向功能未启用（lumina.agent.steering.enabled）");
         }
         log.info("投递运行中转向消息: conversationId={}, 长度={}", conversationId, dto.getMessage().length());
+        conversationService.getByUuid(conversationId);
         steeringMessageStore.offer(conversationId, dto.getMessage());
         return R.success();
     }

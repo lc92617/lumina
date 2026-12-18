@@ -294,6 +294,7 @@ export interface AgentStreamHandlers {
  * 服务端 error 事件与 HTTP 错误以 throw 上报；done 事件正常返回
  */
 export async function agentChatStream(
+  agentId: string,
   message: string,
   sessionId?: string,
   handlers?: AgentStreamHandlers,
@@ -310,7 +311,7 @@ export async function agentChatStream(
     const response = await authorizedFetch(`${AGENT_API_BASE}/chat`, {
       method: 'POST',
       headers: getHeaders(),
-      body: JSON.stringify({ message, session_id: sessionId || undefined }),
+      body: JSON.stringify({ agent_id: agentId, message, session_id: sessionId || undefined }),
       signal: controller.signal,
     })
     if (!response.ok) {
@@ -378,11 +379,11 @@ export async function agentChatStream(
 }
 
 /** 停止智能体生成（显式停止；断开 SSE 连接时服务端也会自动中止） */
-export async function stopAgentChat(sessionId: string): Promise<void> {
+export async function stopAgentChat(agentId: string, sessionId: string): Promise<void> {
   await fetchWithTimeout(`${AGENT_API_BASE}/chat/stop`, {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ session_id: sessionId }),
+    body: JSON.stringify({ agent_id: agentId, session_id: sessionId }),
   })
 }
 
@@ -546,4 +547,33 @@ export async function pushFearGreedToWework(
     throw new Error(err.detail || `HTTP ${res.status}`)
   }
   return res.json()
+}
+
+const WEALTH_WORKSPACE_AGENT_KEY = 'wealth-workbench'
+
+export interface PiConversationSummary {
+  id: string
+  title: string | null
+  updatedAt: string
+  messageCount: number
+}
+
+async function getPiResource<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await authorizedFetch(AGENT_API_BASE + path, { headers: getHeaders(), signal })
+  if (!response.ok) throw new Error('暂时无法读取 Pi Agent 数据')
+  return response.json()
+}
+
+export function getWealthWorkspaceAgent(signal?: AbortSignal) {
+  return getPiResource<{ id: string }>(`/workspace-agent/${WEALTH_WORKSPACE_AGENT_KEY}`, signal)
+}
+
+export function listPiConversations(agentId: string, signal?: AbortSignal) {
+  return getPiResource<PiConversationSummary[]>(`/agents/${encodeURIComponent(agentId)}/conversations`, signal)
+}
+
+export function listPiMessages(agentId: string, id: string, signal?: AbortSignal) {
+  return getPiResource<{ role: string; content: string }[]>(
+    `/agents/${encodeURIComponent(agentId)}/conversations/${encodeURIComponent(id)}`, signal,
+  )
 }

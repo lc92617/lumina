@@ -31,6 +31,9 @@ public interface PromptService {
     /** 查询列表（每个 name 的激活版本） */
     List<PromptDO> list(String name, int pageNum, int pageSize);
 
+    /** 查询当前租户可使用的已发布提示词名称。 */
+    List<String> listActiveNames();
+
     /** 查询某 name 的所有版本 */
     List<PromptDO> getVersions(String name);
 

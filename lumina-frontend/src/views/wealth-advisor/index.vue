@@ -3,7 +3,7 @@ import { computed, ref, reactive, watch, onUnmounted, nextTick, defineAsyncCompo
 import { useRoute, useRouter } from 'vue-router'
 import { Plus, Clock, Sunny, Moon, Setting } from '@element-plus/icons-vue'
 import { useAppStore } from '@/stores'
-import { ACCESS_CHANGED, getWorkspaceAccess, type WorkspaceAccess } from '@/api/modules/wealth-advisor'
+import { ACCESS_CHANGED, getWorkspaceAccess, getWealthWorkspaceAgent, type WorkspaceAccess } from '@/api/modules/wealth-advisor'
 import { tabs, SCENE_GUIDES, type Tab, type Scene } from './scenes'
 import { newThread, type Thread } from './useChat'
 import ChatPanel from './ChatPanel.vue'
@@ -27,6 +27,9 @@ const scenes = computed(() =>
   allowed.value.map((t) => t.key).filter((key): key is Scene => key === 'agent' || key in SCENE_GUIDES),
 )
 const scene = computed(() => scenes.value.find((key) => key === active.value))
+const workspaceAgentId = ref<string>()
+const workspaceAgentLoading = ref(false)
+const workspaceAgentError = ref(false)
 const sessions = reactive<Partial<Record<Scene, Thread>>>({})
 const thread = computed(() => (scene.value ? sessions[scene.value] : undefined))
 const historyOpen = ref(false),
@@ -38,17 +41,20 @@ function select(tab: Tab) {
   void router.replace({ query: { ...route.query, tab } })
 }
 function startChat() {
-  if (scene.value) sessions[scene.value] = newThread()
+  if (scene.value) sessions[scene.value] = newThread(scene.value === 'agent' ? workspaceAgentId.value : undefined)
 }
 function restore(tab: Scene, value: Thread) {
-  if (!scenes.value.includes(tab)) return
+  if (!scenes.value.includes(tab) || (tab === 'agent' && value.agentId !== workspaceAgentId.value)) return
   sessions[tab] = value
   historyOpen.value = false
   select(tab)
 }
+watch(workspaceAgentId, (agentId) => {
+  if (sessions.agent?.agentId !== agentId) sessions.agent = agentId ? newThread(agentId) : undefined
+})
 watch(active, (key) => {
   if (!key) return
-  if (scene.value) sessions[scene.value] ??= newThread()
+  if (scene.value && scene.value !== 'agent') sessions[scene.value] ??= newThread()
   if (route.query.tab !== key) select(key)
   nextTick(() =>
     nav.value
@@ -69,11 +75,33 @@ async function refresh() {
       (result?.tenantId !== access.value.tenantId || result?.userId !== access.value.userId)
     ) {
       for (const key of scenes.value) delete sessions[key]
+      workspaceAgentId.value = undefined
     }
     access.value = result
     for (const key of Object.keys(sessions) as Scene[]) if (!scenes.value.includes(key)) delete sessions[key]
-    if (scene.value) sessions[scene.value] ??= newThread()
+    if (scene.value && scene.value !== 'agent') sessions[scene.value] ??= newThread()
     if (!canManage.value) manage.value = false
+    if (scenes.value.includes('agent')) {
+      workspaceAgentLoading.value = true
+      workspaceAgentError.value = false
+      try {
+        const agent = await getWealthWorkspaceAgent(controller.signal)
+        if (!controller.signal.aborted) {
+          workspaceAgentId.value = agent.id
+          if (workspaceAgentId.value) sessions.agent ??= newThread(workspaceAgentId.value)
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          workspaceAgentId.value = undefined
+          workspaceAgentError.value = true
+        }
+      } finally {
+        if (!controller.signal.aborted) workspaceAgentLoading.value = false
+      }
+    } else {
+      workspaceAgentId.value = undefined
+      workspaceAgentLoading.value = false
+    }
   } catch {
     if (!controller.signal.aborted) {
       for (const key of scenes.value) delete sessions[key]
@@ -162,13 +190,17 @@ void refresh()
         </div>
       </header>
       <ChatPanel
-        v-if="scene && thread"
+        v-if="scene && thread && (scene !== 'agent' || workspaceAgentId)"
         :key="thread.key"
         :scene="scene"
         :thread="thread"
         :allowed="allowed"
         @reset="startChat"
       />
+      <div v-else-if="scene === 'agent'" class="center" role="status">
+        {{ workspaceAgentLoading ? '正在连接投顾助手…' : '投顾助手暂不可用，请联系管理员' }}
+        <el-button v-if="workspaceAgentError" @click="refresh">重试</el-button>
+      </div>
       <FearGreed v-else-if="active === 'fear-greed'" :administrator="access.administrator" />
       <Pilot
         v-else
@@ -176,7 +208,7 @@ void refresh()
         :analysis="active === 'stock-analysis'"
         :administrator="access.administrator"
       />
-      <HistoryDrawer v-if="historyOpen" :scenes="scenes" @restore="restore" @close="historyOpen = false" />
+      <HistoryDrawer v-if="historyOpen" :key="workspaceAgentId" :scenes="scenes" :agent-id="workspaceAgentId" @restore="restore" @close="historyOpen = false" />
       <el-drawer v-model="settings" title="设置" size="min(380px,100%)">
         <el-switch :model-value="app.theme === 'dark'" active-text="深色模式" @change="app.toggleTheme()" />
         <p>Enter 发送 · Shift + Enter 换行</p>

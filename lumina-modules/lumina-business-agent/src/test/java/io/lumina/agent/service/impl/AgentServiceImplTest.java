@@ -1,5 +1,6 @@
 package io.lumina.agent.service.impl;
 
+import io.lumina.agent.domain.model.Agent;
 import io.lumina.agent.infrastructure.entity.AgentDO;
 import io.lumina.agent.infrastructure.entity.PromptDO;
 import io.lumina.agent.infrastructure.mapper.AgentMapper;
@@ -21,6 +22,7 @@ import io.lumina.agent.service.KnowledgeBaseService;
 import io.lumina.agent.infrastructure.mapper.AgentTaskMapper;
 import io.lumina.common.core.BaseContext;
 import io.lumina.common.exception.BusinessException;
+import io.lumina.common.util.CryptoUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -114,6 +116,38 @@ class AgentServiceImplTest {
     @AfterEach
     void tearDown() {
         BaseContext.clear();
+    }
+
+    @Test
+    void piModelApiKeyIsEncryptedAndBlankEditsKeepExistingCredential() throws Exception {
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        when(objectMapper.readTree(any(String.class))).thenAnswer(invocation ->
+                json.readTree(invocation.getArgument(0, String.class)));
+        when(objectMapper.writeValueAsString(any())).thenAnswer(invocation ->
+                json.writeValueAsString(invocation.getArgument(0)));
+        var agent = new Agent();
+        agent.setAgentName("Pi 工作台");
+        agent.setAgentType("External");
+        agent.setExternalConfig("{\"protocol\":\"PI_RUNTIME\"}");
+        agent.setLlmConfig("{\"modelType\":\"openai\",\"modelName\":\"test-model\",\"apiKey\":\"test-pi-api-key\"}");
+        agentService.createAgent(agent);
+
+        var inserted = ArgumentCaptor.forClass(AgentDO.class);
+        verify(agentMapper).insert(inserted.capture());
+        AgentDO saved = inserted.getValue();
+        assertThat(saved.getLlmConfig()).doesNotContain("apiKey", "test-pi-api-key");
+        assertThat(CryptoUtil.decrypt(saved.getApiKeyEnc())).isEqualTo("test-pi-api-key");
+
+        saved.setAgentId(88L);
+        when(agentMapper.selectById(88L)).thenReturn(saved);
+        var update = new Agent();
+        update.setLlmConfig("{\"modelType\":\"openai\",\"modelName\":\"updated-model\",\"apiKey\":\"\"}");
+        agentService.updateAgent(88L, update);
+
+        var updated = ArgumentCaptor.forClass(AgentDO.class);
+        verify(agentMapper).updateById(updated.capture());
+        assertThat(updated.getValue().getLlmConfig()).contains("updated-model").doesNotContain("apiKey");
+        assertThat(updated.getValue().getApiKeyEnc()).isEqualTo(saved.getApiKeyEnc());
     }
 
     @Test

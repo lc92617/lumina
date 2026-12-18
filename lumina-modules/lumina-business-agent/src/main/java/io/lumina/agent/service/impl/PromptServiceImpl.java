@@ -164,6 +164,11 @@ public class PromptServiceImpl implements PromptService {
     }
 
     @Override
+    public List<String> listActiveNames() {
+        return promptMapper.listActiveNames(currentTenant());
+    }
+
+    @Override
     public List<PromptDO> getVersions(String name) {
         Long tenantId = currentTenant();
         LambdaQueryWrapper<PromptDO> wrapper = new LambdaQueryWrapper<>();

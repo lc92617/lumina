@@ -81,6 +81,13 @@ public class PromptController {
                 .toList());
     }
 
+    @Operation(summary = "查询可用提示词名称")
+    @GetMapping("/active-names")
+    @RequirePermission({"agent:list", "prompt:list"})
+    public R<List<String>> listActiveNames() {
+        return R.success(promptService.listActiveNames());
+    }
+
     @Operation(summary = "查询 Prompt 所有版本")
 
     @GetMapping("/{name}/versions")

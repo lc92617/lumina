@@ -176,8 +176,8 @@ const piPromptName = ref('')
 const promptName = computed(() => piRuntime.value ? piPromptName.value : agentType.value.toLowerCase())
 
 const loadAgentDetail = async () => {
-  const id = Number(route.params.id)
-  if (!id) return
+  const id = String(route.params.id ?? '')
+  if (!/^[1-9]\d*$/.test(id)) return
 
   loading.value = true
   try {
@@ -186,6 +186,8 @@ const loadAgentDetail = async () => {
     agentId.value = agent.agentId
     agentName.value = agent.agentName
     agentType.value = agent.agentType
+    piRuntime.value = false
+    piPromptName.value = ''
     if (agent.external && agent.externalConfig) {
       try {
         const config = JSON.parse(agent.externalConfig)

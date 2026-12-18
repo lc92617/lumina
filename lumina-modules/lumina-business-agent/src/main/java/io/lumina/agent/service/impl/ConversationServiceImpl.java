@@ -17,7 +17,6 @@ import io.lumina.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,9 +44,6 @@ public class ConversationServiceImpl implements ConversationService {
     @Autowired(required = false)
     private MemoryManager memoryManager;
 
-    @Value("${lumina.pi-runtime.agent-id:0}")
-    private long piAgentId;
-
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ConversationDO createConversation(Long agentId, String title) {
@@ -74,15 +70,13 @@ public class ConversationServiceImpl implements ConversationService {
 
         LambdaQueryWrapper<ConversationDO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ConversationDO::getTenantId, tenantId != null ? tenantId : 0L);
-        if (piAgentId > 0) {
-            Long userId = BaseContext.getUserId();
-            wrapper.and(scope -> {
-                scope.ne(ConversationDO::getAgentId, piAgentId);
-                if (userId != null) {
-                    scope.or().eq(ConversationDO::getUserId, userId);
-                }
-            });
-        }
+        Long userId = BaseContext.getUserId();
+        wrapper.and(scope -> {
+            scope.apply("NOT " + ConversationMapper.PI_CONVERSATION);
+            if (userId != null) {
+                scope.or().eq(ConversationDO::getUserId, userId);
+            }
+        });
         if (agentId != null) {
             wrapper.eq(ConversationDO::getAgentId, agentId);
         }
@@ -112,8 +106,8 @@ public class ConversationServiceImpl implements ConversationService {
         if (!currentTenantId.equals(conv.getTenantId())) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
-        if (piAgentId > 0 && Objects.equals(piAgentId, conv.getAgentId())
-                && (BaseContext.getUserId() == null || !Objects.equals(BaseContext.getUserId(), conv.getUserId()))) {
+        if ((BaseContext.getUserId() == null || !Objects.equals(BaseContext.getUserId(), conv.getUserId()))
+                && conversationMapper.isPiConversation(conv.getConversationId(), currentTenantId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         return conv;

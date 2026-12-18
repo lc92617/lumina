@@ -13,7 +13,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -105,10 +104,11 @@ class ConversationServiceImplTest {
 
     @Test
     void refusesPiConversationAccessForAnotherUserInSameTenant() {
-        ReflectionTestUtils.setField(conversationService, "piAgentId", 100L);
         BaseContext.setTenantId(1L);
         BaseContext.setUserId(20L);
         when(conversationMapper.selectOne(any())).thenReturn(piConversation());
+
+        when(conversationMapper.isPiConversation(5L, 1L)).thenReturn(true);
 
         assertThatThrownBy(() -> conversationService.deleteByUuid("pi-conversation"))
                 .isInstanceOf(BusinessException.class);
@@ -117,7 +117,6 @@ class ConversationServiceImplTest {
 
     @Test
     void deletingOwnedPiConversationAlsoPurgesItsTurns() {
-        ReflectionTestUtils.setField(conversationService, "piAgentId", 100L);
         BaseContext.setTenantId(1L);
         BaseContext.setUserId(10L);
         when(conversationMapper.selectOne(any())).thenReturn(piConversation());

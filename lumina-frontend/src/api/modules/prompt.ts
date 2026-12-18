@@ -31,6 +31,10 @@ export function listPrompts(params?: { name?: string; pageNum?: number; pageSize
   return request.get<R<PromptVO[]>>('/api/v1/prompts', { params })
 }
 
+export function listActivePromptNames() {
+  return request.get<R<string[]>>('/api/v1/prompts/active-names')
+}
+
 export function getPromptVersions(name: string) {
   return request.get<R<PromptVO[]>>(`/api/v1/prompts/${name}/versions`)
 }

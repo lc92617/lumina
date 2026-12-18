@@ -10,7 +10,8 @@ services:
 
   agent-service:
     environment:
-      LUMINA_PI_RUNTIME_AGENT_ID: ${LUMINA_PI_RUNTIME_AGENT_ID:?Set the Lumina Pi Agent ID}
+      LUMINA_CRYPTO_KEY: ${LUMINA_CRYPTO_KEY:-}
+      LUMINA_WORKSPACE_MODEL_API_KEY: ${LUMINA_WORKSPACE_MODEL_API_KEY:-}
 
   frontend:
     build:
@@ -39,6 +40,6 @@ services:
     restart: unless-stopped
     env_file: ${WEALTH_ADVISOR_AGENT_ENV_FILE:-./ai-wealth-advisor-agent/agent-server/.env}
     environment:
+      LUMINA_CRYPTO_KEY: ${LUMINA_CRYPTO_KEY:-}
       WEALTH_ADVISOR_PROXY_KEY: ${WEALTH_ADVISOR_PROXY_KEY:?Set the Gateway-to-Wealth Advisor secret}
-      LUMINA_PI_RUNTIME_AGENT_ID: ${LUMINA_PI_RUNTIME_AGENT_ID:?Set the Lumina Pi Agent ID}
     networks: [lumina-network]

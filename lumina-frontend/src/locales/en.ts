@@ -349,7 +349,11 @@ export default {
       taskUuid: 'Task UUID',
       error: 'Error',
       protocolPiRuntime: 'Pi shared runtime',
-      runtimePromptRequired: 'Enter the name of a published prompt',
+      runtimePromptRequired: 'Select a published prompt',
+      runtimePromptPlaceholder: 'Select a published prompt',
+      runtimePromptEmpty: 'No published prompts',
+      runtimePromptUnavailable: '{name} (unavailable)',
+      runtimePromptRetry: 'Retry loading prompts',
       protocolA2aDesc: 'A2A JSON-RPC delegation with task polling',
     }
   },

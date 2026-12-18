@@ -112,7 +112,7 @@ export function createAgent(data: CreateAgentDTO) {
 /**
  * 获取 Agent 详情
  */
-export function getAgent(id: number) {
+export function getAgent(id: number | string) {
   return request.get<R<AgentVO>>(`/api/v1/agents/${id}`)
 }
 

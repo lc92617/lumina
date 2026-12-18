@@ -16,11 +16,11 @@ export interface Message {
   error?: boolean
   completedAt?: number
 }
-export function newThread() {
+export function newThread(agentId?: string) {
   const id: string =
     crypto.randomUUID?.() ??
     Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
-  return { key: id, id, industry: '综合', horizon: '中期', customer: 'customer1', messages: [] as Message[] }
+  return { key: id, id, agentId, runtimeSessionId: undefined as string | undefined, industry: '综合', horizon: '中期', customer: 'customer1', messages: [] as Message[] }
 }
 export type Thread = ReturnType<typeof newThread>
 
@@ -44,7 +44,7 @@ export function useChat(scene: Scene, thread: Thread) {
   }
   onScopeDispose(stop)
   async function send(text: string) {
-    if (busy.value || !text.trim()) return
+    if (busy.value || !text.trim() || (scene === 'agent' && !thread.agentId)) return
     const controller = (active = new AbortController())
     const signal = controller.signal
     busy.value = true
@@ -53,11 +53,12 @@ export function useChat(scene: Scene, thread: Thread) {
     try {
       if (scene === 'agent') {
         await api.agentChatStream(
+          thread.agentId!,
           text,
-          thread.id,
+          thread.runtimeSessionId,
           {
             onSession: (id) => {
-              if (id && !signal.aborted) thread.id = id
+              if (id && !signal.aborted) thread.runtimeSessionId = id
             },
             onChunk: (delta) => {
               if (!signal.aborted) answer.content += delta
@@ -135,9 +136,10 @@ export function useChat(scene: Scene, thread: Thread) {
           if (!signal.aborted && pending) answer.content += pending
         }
       }
-    } catch {
+    } catch (error) {
       if (!signal.aborted) {
         answer.error = true
+        if (scene === 'agent' && !answer.content && error instanceof Error) answer.content = error.message
         answer.tools?.forEach((tool) => {
           if (tool.status === '运行中') tool.status = '失败'
         })
